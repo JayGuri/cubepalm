@@ -57,6 +57,18 @@ Several things a general audit looks for do not exist here, on purpose. There is
 | L6 | The production bundle is never tested; every browser test drives the development server. |
 | L7 | CI runs on Node 20, which is past its end of life. |
 
+### Found later, while fixing the above
+
+| # | Finding |
+|---|---|
+| N1 | The fonts were not in the offline cache; without a network the site fell back to a system font. |
+| N2 | Undo pressed while a turn was still queued took back the turn before it. |
+| N3 | A request for a script that no longer exists was answered with the home page, marked to be cached for a year. |
+| N4 | On Windows, building while the dev server ran deleted a hand-tracking file from under it. |
+| N5 | The stats page named a winner between two input methods that measured the same. |
+
+All of the findings above are fixed. [PROJECT_ROADMAP.md](PROJECT_ROADMAP.md) lists the work and [CHANGELOG.md](CHANGELOG.md) the result; the tables here describe the project as it was found.
+
 ## Decisions by area
 
 | Decision | What |

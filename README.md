@@ -35,7 +35,19 @@ You solve the cube yourself by default. Ask for a guide and an arrow shows the n
 
 A scramble is the start of the attempt, and it stays that way. **Undo** takes back your own turns one at a time and stops at the scramble; **Reset** drops them all and returns to the same scramble with the clock at zero. Neither can walk back through the scramble to a solved cube. That is what **Solve for me** is for, and using it (or the guide) marks the attempt "with help".
 
-The arrow beside Scramble sets up a scramble of your own: type or paste it (`R U2 F' L D2`), or tap it in with the on-screen buttons, to practise one position as often as you like. A scramble you chose does not count toward your best time.
+The arrow beside Scramble sets up a scramble of your own: type or paste it (`R U2 F' L D2`), or tap it in with the on-screen buttons, to practise one position as often as you like. A scramble you chose does not count toward your best time. The same dialog copies a link that sets the scramble up for whoever opens it.
+
+You can leave in the middle. The cube, the scramble and the clock are kept on your device, so a refresh carries on where you were. Finished solves are kept too: the stats page has your best, your averages of 5 and 12, and a chart.
+
+### The keyboard
+
+| Key | Does |
+|---|---|
+| R U F L D B | Turn that face; with Shift, the other way |
+| M E S | Turn a middle layer |
+| Alt with a letter | A half turn |
+| Backspace, or Ctrl+Z | Undo |
+| Space | Lock the view |
 
 ### The signs
 
@@ -53,7 +65,7 @@ An open hand moving orbits the camera, two open hands spreading zoom it, and a c
 
 ## Run it locally
 
-You need Node 20 or newer, and npm.
+You need Node 20.19 or newer (22 is what CI uses), and npm.
 
 ```bash
 npm install      # also copies MediaPipe's runtime into public/
@@ -64,11 +76,12 @@ Hand control needs a webcam and `localhost` or https.
 
 ```bash
 npm test                 # unit tests
-npx playwright test      # end-to-end tests
+npx playwright install chromium   # once, for the next line
+npx playwright test      # browser tests, about ten minutes
 npm run build            # type-check and production build
 ```
 
-It deploys as a static site. Import the repository into Vercel; `vercel.json` has the build settings.
+It deploys as a static site. Import the repository into Vercel; `vercel.json` has the build settings and the security headers. `npm run preview` serves the build with those same headers.
 
 ## How it works, briefly
 
@@ -95,6 +108,8 @@ The parts that could be measured have been, by scripts in the repository that an
 | Are scrambles fair? | 600,000 generated states: none unreachable, nine chi-square tests all within the 99.9% bound. | [scrambles.md](docs/research/scrambles.md) |
 | Why can the answers be trusted? | Six claims with proofs: the bounds never over-estimate, the search is complete, the scramble generator is uniform. | [MATH.md](docs/MATH.md#why-the-answers-can-be-trusted) |
 | How is it put together? | Threads, message protocols, failure paths, storage. | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Why is it built this way? | The choices, and what was left out. | [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md) |
+| What changed lately? | | [CHANGELOG.md](docs/CHANGELOG.md) |
 
 The gap is people. Every hand-reading number above comes from a model hand, not real ones, and that is the thing I most want to fix. If you have ten minutes and a webcam, you can help: [STUDY.md](docs/STUDY.md).
 
@@ -104,6 +119,7 @@ The gap is people. Every hand-reading number above comes from a model hand, not 
 |---|---|---|
 | **The cube** | WebGL, which every current Chrome, Edge, Firefox and Safari has | A message says how to turn hardware acceleration on. If the browser takes the graphics context away mid-session, the cube is rebuilt when it comes back |
 | **Hands** | A webcam, and HTTPS or localhost (browsers only hand out the camera there) | A plain message says whether the camera is blocked, missing or busy. Mouse and keyboard keep working |
+| **Your progress** | Browser storage | It works without it, but forgets. Nothing is on a server, so progress does not follow you to another device |
 | **Hand tracking** | A background worker and a graphics card | Without the worker it runs on the main thread at a rate the device can afford; without the graphics card it uses the processor. Slower, still works |
 | **The solver** | A background worker | If the worker fails to load, crashes or goes quiet, the solver moves to the main thread and carries on. If even that fails, the page says so and offers a retry; the cube stays playable |
 | **Offline** | One visit while online | The app, fonts and solver are cached. Hand tracking is cached the first time Hands is used |
@@ -120,7 +136,7 @@ src/
     solvers/     the two-phase solver and the step-by-step guide
     gestures/    landmarks to signs, view lock, camera orbit, keyboard and mouse
     academy/     lessons, and the checks that decide a stage is done
-  state/         small stores: puzzle, settings, Academy progress
+  state/         small stores: puzzle, settings, Academy progress, saved attempts, solve history
 research/        the experiments behind the numbers above (npm run research)
 tests/e2e/       Playwright specs
 docs/            the maths, architecture, the report, the study, screenshots

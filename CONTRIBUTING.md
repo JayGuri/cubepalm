@@ -22,7 +22,7 @@ These are the places where I know the project is weakest, roughly in order of ho
 
 ## Running it
 
-You need Node 20 or newer.
+You need Node 20.19 or newer (CI uses 22).
 
 ```
 git clone https://github.com/JayGuri/cubepalm.git
@@ -31,7 +31,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first install copies the MediaPipe runtime out of `node_modules` into `public/mediapipe/wasm/`; that folder is generated and is not committed. If that copy fails on Windows with a permissions error, close any other dev server that is running and try again.
+Open http://localhost:5173. The first install copies the MediaPipe runtime out of `node_modules` into `public/mediapipe/wasm/`; that folder is generated and is not committed. If that copy fails on Windows with a permissions error after a MediaPipe update, close any dev server that is running and try again.
 
 On Windows, if every unit test file fails with "Cannot read properties of undefined (reading 'config')", your terminal is in `c:\...` with a small c. `cd` to the same folder with a capital `C:` and run it again; it is a quirk of Vitest, not of the tests.
 
@@ -47,7 +47,9 @@ npx playwright test   # browser tests, about ten minutes
 npm run research      # regenerates docs/research/*.md, about nine minutes
 ```
 
-You rarely need all of them. Run the ones near what you changed: a solver change needs `npm test` and the guided-solve browser tests; a change to a screen needs the browser tests for that screen. The browser tests draw the 3D cube in software, so they are slow. That is normal.
+You rarely need all of them. Run the ones near what you changed: a solver change needs `npm test` and the guided-solve browser tests; a change to a screen needs the browser tests for that screen. The browser tests draw the 3D cube in software, so they are slow. That is normal. They also make a production build and test it with the live site's security headers, so if you add something that loads from another address, `production.spec.ts` will tell you.
+
+If the browser tests all fail at once within a few milliseconds, the browser they need is missing: `npx playwright install chromium`.
 
 ## How I would like changes to look
 

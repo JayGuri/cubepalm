@@ -11,7 +11,7 @@ CubePalm is a static single-page web application with no server-side code. The b
 | Part | Where it runs | Main files |
 | --- | --- | --- |
 | Screens, routing, page metadata | Main thread | [App.tsx], [main.tsx], [pageMeta.ts] |
-| Play screen and its hooks (move queue, attempt counters, guide) | Main thread | [FreePlay.tsx], [useMoveQueue.ts], [useSolveSession.ts], [useGuideState.ts] |
+| Play screen and its hooks (move queue, attempt counters, guide) | Main thread | [FreePlay.tsx], [useMoveQueue.ts], [useSolveSession.ts], [useGuideState.ts], [useSolutionPlayback.ts], [useTeachGuide.ts], [useHandSigns.ts], [useUsageLogging.ts] |
 | 3D scene | Main thread, GPU through WebGL | [PuzzleCanvas.tsx] |
 | Puzzle state | Main thread | [puzzleStore.ts], [PuzzlePlugin.ts], [registry.ts] |
 | Camera loop, gesture state machine, sign recogniser | Main thread | [useHandGestures.ts], [GestureRecognizer.ts], [signGestures.ts], [fistLock.ts] |
@@ -119,7 +119,7 @@ sequenceDiagram
   participant Hook as useHandGestures
   participant W as Tracking worker
   participant Feed as Gesture feed
-  participant Play as FreePlay onFrame
+  participant Play as useHandSigns onFrame
   participant Q as Move queue
   participant Store as Puzzle store
   participant GL as PuzzleCanvas
@@ -152,7 +152,7 @@ Each frame is passed through `stepGesture`, a pure state machine that produces c
 
 > Camera frames as they arrive, about 25 a second. This is deliberately not React state: a screen that re-rendered on every frame spent most of its time re-rendering. Whoever needs a frame subscribes, does its sums outside React, and only sets state when something a person can see has changed.
 
-There are three subscribers. [CameraDebugOverlay.tsx] draws the hand skeleton directly onto a 2D canvas. [GestureConfidenceIndicator.tsx] sets state only when the confidence band changes. [FreePlay.tsx] runs the recognisers described next and quantises what it shows: the hold ring advances in steps of 1/12 and the lock ring in steps of 1/20, and state is set only when the quantised value changes.
+There are three subscribers. [CameraDebugOverlay.tsx] draws the hand skeleton directly onto a 2D canvas. [GestureConfidenceIndicator.tsx] sets state only when the confidence band changes. [useHandSigns.ts], used by the play screen, runs the recognisers described next and quantises what it shows: the hold ring advances in steps of 1/12 and the lock ring in steps of 1/20, and state is set only when the quantised value changes.
 
 `stepSigns` in [signGestures.ts] is a pure function from (previous state, frame) to (next state, events). For each hand it:
 
@@ -199,7 +199,7 @@ The store already holds the move when the animation starts, so only the drawing 
 
 Anything that replaces the cube (Scramble, Reset, a custom scramble, a lesson position, leaving the screen) first calls `flushQueue`. It empties the queue, ends the turn in flight, and increments `generationRef`. An operation that was waiting across an `await` compares the generation it captured with the current one and stops if they differ. `handleScramble` does this twice: after the scramble arrives from the solver and after the scramble has been dealt ([useMoveQueue.ts], [FreePlay.tsx]).
 
-The same pattern, a counter that invalidates late answers, is used in three other places: `loadGeneration` for puzzle loads ([puzzleStore.ts]), `guideTokenRef` for guide requests and background search updates ([useGuideState.ts]), and `solveTokenRef` for "Solve for me" ([FreePlay.tsx]).
+The same pattern, a counter that invalidates late answers, is used in three other places: `loadGeneration` for puzzle loads ([puzzleStore.ts]), `guideTokenRef` for guide requests and background search updates ([useGuideState.ts]), and the token from `beginSolving` for "Solve for me" ([useSolutionPlayback.ts]).
 
 While a scramble is being dealt, `busyRef` is true and `userMove` returns at once, so a key pressed during the deal is ignored and cannot be buried in the middle of the scramble ([FreePlay.tsx]).
 
@@ -279,7 +279,7 @@ Cost is counted in quarter turns: a half turn counts as two (`quarterTurns`). A 
 - **One-shot solve.** `solveDetailed` returns `noneBelow`, a proven lower bound: no solution costs less than it. `solveFromHistory` sets `optimal: quarterTurns(moves) <= result.noneBelow`. The bound comes from an optimal search (IDA* over the whole cube) that is given at most 150 ms before the two-phase search and the rest of `proveMs` after it, or from the two-phase search exhausting every cost level below its best answer ([twoPhase.ts], [kociemba.ts]).
 - **Background search.** A `RefineStep` has `optimal: true` only when the job finished because every cost level below the best known cost was exhausted. A job that stops because its time ran out reports `done: true, optimal: false` ([kociembaCore.ts]).
 
-The interface shows the claim only from these flags. The guide panel receives `guideOptimal`, and the solution player receives `solutionOptimal`, which is never shown in a lesson ([FreePlay.tsx]). For a Mirror Cube whose history contains a slice turn or rotation, the solver is not used at all: the reversed history is returned with `optimal: false` and no background search runs, because that puzzle is solved only in its original orientation ([kociemba.ts], [mirror/index.ts]).
+The interface shows the claim only from these flags. The guide panel receives `guideOptimal`, and the solution player receives `player.optimal`, which is never shown in a lesson ([FreePlay.tsx]). For a Mirror Cube whose history contains a slice turn or rotation, the solver is not used at all: the reversed history is returned with `optimal: false` and no background search runs, because that puzzle is solved only in its original orientation ([kociemba.ts], [mirror/index.ts]).
 
 ## 6. Rendering
 
@@ -302,7 +302,7 @@ The home page does not load three.js. Its demonstration cube is built from CSS t
 | Store | Holds | Persisted |
 | --- | --- | --- |
 | `usePuzzleStore` ([puzzleStore.ts]) | The loaded plugin, the puzzle state, `moveHistory`, `startLength`, load status and error | No |
-| `useSettingsStore` ([settingsStore.ts]) | `colorblindPalette`, `defaultInputMode`, `swapHands`, `turnSpeed` | Yes |
+| `useSettingsStore` ([settingsStore.ts]) | `colorblindPalette`, `defaultInputMode`, `swapHands`, `turnSpeed`, `signReading` | Yes |
 | `useAcademyStore` ([academyStore.ts]) | `completed`, the ids of finished lessons | Yes |
 
 Other state is kept outside the stores on purpose. The solver's status is module state in [kociemba.ts]. The attempt counters, the guide and the move queue are React hooks local to the play screen, which is remounted with a new key when the puzzle or lesson changes, so they start fresh ([App.tsx]).
@@ -319,15 +319,24 @@ There is no server and no account. Everything that persists is in the browser's 
 | `cubepalm.tips.v1` | The plain string `dismissed` | [useTips.ts] | Compared with `'dismissed'`. |
 | `cubepalm.recentScrambles.v1` | JSON array of scramble strings, newest first, at most `RECENT_LIMIT = 200` | [kociemba.ts] | Must be an array; non-string entries are dropped. Otherwise an empty list. |
 
-Every read and write is inside `try`/`catch`. If storage is blocked or full the application runs with defaults and does not remember changes. The Settings screen's Clear button resets the academy store and removes `cubepalm.best.v1` ([Settings.tsx]).
+| `cubepalm.attempt.v1` | JSON object keyed by puzzle id, each value the turns made, how many are the scramble, and how the attempt stood (`SavedAttempt`) | [attempt.ts] | `sanitizeAttempt` checks every field and every turn; if anything is wrong the attempt is dropped whole. |
+| `cubepalm.usage.v1` | JSON array of turn, undo and solve events, each with the input method that made it | [usageLog.ts] | Validated event by event; capped at 8,000. Written in batches and when the page is hidden. |
+
+Every read and write is inside `try`/`catch`. If storage is blocked or full the application runs with defaults and does not remember changes. The Settings screen's Clear button resets the academy store and removes the best results and the saved attempts ([Settings.tsx]).
 
 `best.v1` stores the lowest time and the lowest move count separately, so the two numbers may come from different attempts ([useSolveSession.ts]).
 
 The service worker also keeps a Cache Storage cache named `cubepalm-gesture-assets` for the MediaPipe files ([vite.config.ts]).
 
-A fourth key, `cubepalm.usage.v1`, holds the usage log: a JSON array of turn, undo and solve events with the input method that made each ([usageLog.ts](../src/state/usageLog.ts)). It is capped at 8,000 events, validated on load, written in batches and when the page is hidden, and never sent anywhere.
+The usage log is never sent anywhere; the stats page can save it to a file.
 
-### 7.3 One-time migration
+### 7.3 Resuming an attempt
+
+A cube is the turns that made it, so an attempt is saved as its list of turns. The play screen writes it after every turn, and once more on `pagehide` so the clock is right. Nothing is kept of a solved cube, an untouched one, or a scramble still being dealt. When the screen opens it loads the puzzle, replays the turns with `restore`, and hands the counters to `resumeSession`. A `?scramble=` in the address takes precedence, is applied once, and is then removed from the address ([FreePlay.tsx], [scrambleText.ts]).
+
+The stats page builds its history from the `solve` events in the usage log ([solveStats.ts]).
+
+### 7.4 One-time migration
 
 The application was previously named Palmtwist. [migrateStorage.ts] is the first import in [main.tsx], so it runs before the stores read their keys. For each of `settings.v1`, `academy.v1`, `best.v1`, `tips.v1` and `recentScrambles.v1` it copies `palmtwist.<key>` to `cubepalm.<key>` if the new key is absent, then removes the old key. On later visits it finds nothing to do.
 
@@ -339,6 +348,8 @@ The application was previously named Palmtwist. [migrateStorage.ts] is the first
 | The WebGL context is lost | `webglcontextlost` and `webglcontextrestored` events ([PuzzleCanvas.tsx]) | The cube reappears when the browser restores the context | Remounts the scene with a new `epoch` key. A turn in flight is released by the watchdog. |
 | The canvas never reports a turn as drawn (hidden tab, lost context) | Timer of `ANIMATION_WATCHDOG_MS = 3000`, or 0 ms when the tab is hidden ([useMoveQueue.ts]) | At most a pause before the next turn | Treats the turn as complete and continues the queue. |
 | Camera blocked, absent, in use, or no camera API | The `name` of the `getUserMedia` error, or `getUserMedia` missing ([useHandGestures.ts], [camera.ts]) | A specific message in the camera panel for each case ([CameraPanel.tsx]) | Stops any stream, disposes the model. Mouse, touch and keyboard continue to work. |
+| The camera is unplugged or taken by another app | The video track's `ended` event ([useHandGestures.ts]) | A message that the camera disconnected, with Try again | Stops the stream and the tracker; Try again starts both afresh. |
+| Camera frames cannot be copied or read | `detect` rejects ([useHandGestures.ts]) | Nothing, unless 25 fail in a row | Skips the frame. After 25 in a row it stops, says so and offers Try again. |
 | Hand-tracking worker cannot start | Missing browser features, a worker `error` event, a `failed` reply, or no `ready` within `WORKER_START_MS = 45_000` ([handTracker.ts]) | Tracking still works; the camera panel's tooltip reads `main/GPU` or `main/CPU` | Terminates the worker and runs the model on the main thread at a rate limited by its measured cost. |
 | The GPU refuses the model | `createFromOptions` with the `GPU` delegate throws ([HandLandmarkerService.ts]) | Nothing, apart from the tooltip reading `CPU` | Retries with the `CPU` delegate. If that also fails, the error text is shown in the camera panel. |
 | Detection is slow, throws on a frame, or the video timestamp does not advance | A result is still awaited ([handTracker.ts]); `try`/`catch` in the worker ([handTracker.worker.ts]); `timestampMs <= lastTimestamp` ([HandLandmarkerService.ts]) | At most a lower tracking rate | Skips that frame; frames are never queued. |
@@ -379,17 +390,19 @@ The MediaPipe runtime is copied from `node_modules` into `public/` by [setup-med
 
 [vite.config.ts] configures `VitePWA` with `registerType: 'autoUpdate'` and `injectRegister: false`; registration is done in [main.tsx]. The Workbox settings are:
 
-- **Precache exclusions** (`globIgnores`): `mediapipe/**`, `models/**`, the chunks for cubing.js puzzles the application never loads (`assets/puzzles-dynamic-{4x4x4,megaminx,unofficial,side-events}-*`), and `assets/puzzle-geometry-*`. No other precache option is set, so the rest of the precache list is the plugin's default.
+- **Precache exclusions** (`globIgnores`): `mediapipe/**`, `models/**`, the chunks for cubing.js puzzles the application never loads (`assets/puzzles-dynamic-{4x4x4,megaminx,unofficial,side-events}-*`), and `assets/puzzle-geometry-*`. The list itself is every `js`, `css`, `html`, `svg` and `woff2` file, so the fonts work offline too.
 - **Runtime caching.** Requests whose URL matches `/(mediapipe|models)/` use the `CacheFirst` strategy in the cache `cubepalm-gesture-assets`, with at most 20 entries kept for up to 365 days. The hand-tracking files are therefore cached the first time Hands mode is used, not at install.
 
-[vercel.json] configures the static host: every path is rewritten to `/index.html` so client-side routes work on reload, files under `/assets/` are served with `max-age=31536000, immutable`, and files under `/mediapipe/` and `/models/` with `max-age=604800`.
+[vercel.json] configures the static host: every path except `/assets/`, `/mediapipe/` and `/models/` falls back to `/index.html` so client-side routes work on reload (a missing asset is a 404, not a page), files under `/assets/` are served with `max-age=31536000, immutable`, and files under `/mediapipe/` and `/models/` with `max-age=604800`.
+
+Every response carries a Content-Security-Policy that allows only the site's own files, plus `nosniff`, a ban on framing, a referrer policy, and a Permissions-Policy that allows the camera and nothing else. `vite preview` reads the same headers from the same file. Because the policy forbids code made from text, the hand-tracking worker builds its `import` that way only on the dev server ([handTracker.worker.ts]).
 
 ### 9.3 Continuous integration
 
 [ci.yml] runs one job on every push to `main` and on every pull request, with a newer run cancelling an older one on the same ref. The steps, in order, are:
 
-1. check out the code and set up Node 20 with the npm cache;
-2. `npm ci`;
+1. check out the code and set up Node 22 with the npm cache;
+2. `npm ci`, then `npm audit --audit-level=high`;
 3. `npm run build`, which is `tsc -b && vite build`: type check, then production build;
 4. `npm run lint` (oxlint);
 5. `npm test` (Vitest unit tests);
@@ -407,10 +420,10 @@ The MediaPipe runtime is copied from `node_modules` into `public/` by [setup-med
 | Solver lifecycle | [solverLifecycle.test.ts] | A fake worker that crashes, and one that never answers, both end in `fallback` with a correct answer; `initSolver` is idempotent; `retrySolver` starts over. |
 | Gestures | `signGestures`, `GestureRecognizer`, `fistLock`, `landmarkMath`, `handOrbit`, `KeyboardAdapter`, `MouseDragAdapter` tests in [src/core/gestures] | Recognisers and input adapters, driven by synthetic landmark frames. |
 | Puzzles | Tests under [src/core/puzzles] | 3x3 logic, geometry and sticker colours; the Mirror Cube piece tracker; the registry; typed scramble parsing; the colour-blind palette. |
-| State and metadata | [puzzleStore.test.ts], [settingsStore.test.ts], [pageMeta.test.ts] | The `startLength` rule; settings validation; per-page titles. |
+| State and metadata | [puzzleStore.test.ts], [settingsStore.test.ts], `attempt`, `solveStats` and [pageMeta.test.ts] | The `startLength` rule; settings validation; saved attempts, broken ones included; averages; per-page titles. |
 | Lessons | [academy.test.ts] | Lesson stages and practice positions. |
 
-**Browser tests (Playwright).** Nine spec files in [tests/e2e] drive the real application in Chromium. [playwright.config.ts] starts the development server (`npm run dev`), uses one worker, a 90 s test timeout, a 15 s assertion timeout and one retry; the comments explain that WebGL is rendered in software in the headless browser and is slow. They cover mouse drag, keyboard and touch-button control, scramble and solve on both puzzles, the Undo and Reset rule, custom scrambles, the guided solve including a wrong move, lessons, settings persistence and the storage migration, the view lock, hand signs through the injection seam (section 3), the solver fallback (by blocking the worker script's request), and recovery from a simulated lost WebGL context.
+**Browser tests (Playwright).** The spec files in [tests/e2e] drive the real application in Chromium. [playwright.config.ts] starts the development server and, for [production.spec.ts], a fresh production build with the live headers. It uses one worker, a 90 s test timeout, a 15 s assertion timeout and one retry; the comments explain that WebGL is rendered in software in the headless browser and is slow. They cover mouse drag, keyboard and touch-button control, scramble and solve on both puzzles, the Undo and Reset rule, custom scrambles, the guided solve including a wrong move, lessons, settings persistence and the storage migration, the view lock, hand signs through the injection seam (section 3), the solver fallback (by blocking the worker script's request), recovery from a simulated lost WebGL context, resuming an attempt, scramble links, and camera failures using Chromium's fake camera. The production spec opens every page, solves a cube, starts the real hand model in its worker, and opens the app with the network off.
 
 A separate configuration, [vitest.research.config.ts], runs experiment files under `research/` with `npm run research`. These are excluded from `npm test` and are not part of CI.
 
@@ -425,7 +438,7 @@ A separate configuration, [vitest.research.config.ts], runs experiment files und
 - **Two gesture layers run per frame.** The older state machine in [GestureRecognizer.ts] still computes pinch, grab, twist and undo events on every frame, but the play screen forwards only its `ORBIT` and `ZOOM` events; layer turns come only from the sign recogniser.
 - **Scrambles are uniform with one exception.** `randomScramble` draws a uniformly random reachable state but draws again if the solution found in 250 ms has fewer than 16 moves, so very easy states are excluded. The check against recent scrambles gives up after 5 redraws ([twoPhase.ts], [kociemba.ts]).
 - **No server means no synchronisation.** Settings, lesson progress and best results exist only in one browser's `localStorage`. They do not follow the user to another device and are lost if site data is cleared.
-- **What CI does not exercise.** Browser tests run against the development server with software WebGL and synthetic landmarks. The MediaPipe model, a real camera, the production bundle's service worker, and GPU rendering are not covered by automated tests.
+- **What CI does not exercise.** The MediaPipe model is started and fed Chromium's fake camera, but never shown a hand: what it makes of a real one, in a real room, is not covered by automated tests. Nor are GPU rendering, Safari or Firefox.
 
 [App.tsx]: ../src/App.tsx
 [main.tsx]: ../src/main.tsx
@@ -437,6 +450,15 @@ A separate configuration, [vitest.research.config.ts], runs experiment files und
 [useMoveQueue.ts]: ../src/components/screens/play/useMoveQueue.ts
 [useSolveSession.ts]: ../src/components/screens/play/useSolveSession.ts
 [useGuideState.ts]: ../src/components/screens/play/useGuideState.ts
+[useSolutionPlayback.ts]: ../src/components/screens/play/useSolutionPlayback.ts
+[useTeachGuide.ts]: ../src/components/screens/play/useTeachGuide.ts
+[useHandSigns.ts]: ../src/components/screens/play/useHandSigns.ts
+[useUsageLogging.ts]: ../src/components/screens/play/useUsageLogging.ts
+[attempt.ts]: ../src/state/attempt.ts
+[usageLog.ts]: ../src/state/usageLog.ts
+[solveStats.ts]: ../src/state/solveStats.ts
+[scrambleText.ts]: ../src/core/puzzles/scrambleText.ts
+[production.spec.ts]: ../tests/e2e/production.spec.ts
 [useTips.ts]: ../src/components/screens/play/useTips.ts
 [CameraPanel.tsx]: ../src/components/screens/play/CameraPanel.tsx
 [PlayActions.tsx]: ../src/components/screens/play/PlayActions.tsx
