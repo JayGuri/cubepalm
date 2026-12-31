@@ -688,6 +688,8 @@ export interface PuzzleCanvasProps {
   // Notation of the next guided-solve step: draws a curved arrow around that
   // layer, sweeping the way it should turn. Hidden while a move animates.
   guideMove?: string | null
+  /** What the drawing is, for a screen reader. */
+  label?: string
 }
 
 function PuzzleCanvasInner({
@@ -706,6 +708,7 @@ function PuzzleCanvasInner({
   previewLayer = null,
   focusSlots = null,
   guideMove = null,
+  label,
   onContextRestored,
 }: PuzzleCanvasProps & { onContextRestored?: () => void }) {
   const mesh = useMemo(() => plugin.buildGeometry(), [plugin])
@@ -773,6 +776,8 @@ function PuzzleCanvasInner({
     <div
       className={className}
       data-testid="puzzle-canvas"
+      role="img"
+      aria-label={label}
       data-ready={ready ? "true" : "false"}
       data-camera-locked={cameraLocked ? "true" : "false"}
       data-guide-move={guideMove ?? ""}
@@ -811,7 +816,8 @@ function PuzzleCanvasInner({
             stickers' gloss and the plastic's edges. Metal takes almost all its
             look from the reflections, so the Mirror Cube gets less direct light. */}
         <hemisphereLight args={['#FFFFFF', '#3A3D46', isMirror ? 0.85 : 1.5]} />
-        <directionalLight position={[4, 9, 6]} intensity={isMirror ? 2.1 : 1.5} />
+        <directionalLight position={[4, 9, 6]} intensity={isMirror ? 2.1 : 0.5} />
+        {!isMirror && <ViewerLight />}
         <directionalLight position={[-7, 2, -3]} intensity={isMirror ? 0.5 : 0.4} />
         {/* Baking the reflections costs a lot where the graphics are weak (seconds, in a browser
             with software rendering). Metal cannot do without them; a plastic cube looks nearly
@@ -868,6 +874,17 @@ function FitToScreen() {
     cam.updateProjectionMatrix()
   }, [camera, size])
   return null
+}
+
+// A light that goes where the viewer goes. Colours are how a 3x3 is read, and a side turned away from the lamp
+// lost its own: red went maroon and orange brown. Whichever faces you look at are lit.
+function ViewerLight() {
+  const light = useRef<THREE.DirectionalLight>(null)
+  useFrame(({ camera }) => {
+    // Held above the eye, not at it, or a face seen square on would mirror the lamp and wash out.
+    light.current?.position.set(0, 0.55 * camera.position.length(), 0).applyQuaternion(camera.quaternion).add(camera.position)
+  })
+  return <directionalLight ref={light} intensity={3.3} />
 }
 
 // Where the cube's shadow falls on the table below it: a dark core right under

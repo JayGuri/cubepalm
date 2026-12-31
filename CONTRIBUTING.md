@@ -33,6 +33,8 @@ npm run dev
 
 Open http://localhost:5173. The first install copies the MediaPipe runtime out of `node_modules` into `public/mediapipe/wasm/`; that folder is generated and is not committed. If that copy fails on Windows with a permissions error, close any other dev server that is running and try again.
 
+On Windows, if every unit test file fails with "Cannot read properties of undefined (reading 'config')", your terminal is in `c:\...` with a small c. `cd` to the same folder with a capital `C:` and run it again; it is a quirk of Vitest, not of the tests.
+
 Hands mode needs a webcam, and a browser only gives out the camera on `localhost` or HTTPS.
 
 ## Checking your change

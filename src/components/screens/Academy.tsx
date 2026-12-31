@@ -37,8 +37,8 @@ export function Academy() {
 
   return (
     <main className="min-h-dvh bg-ink text-fg">
-      <div className="mx-auto max-w-3xl px-4 pb-10 pt-6 sm:px-6 sm:pt-8">
-        <SiteNav size={40} />
+      <div className="mx-auto max-w-3xl px-4 pb-10 pt-6 sm:px-6 sm:pt-7">
+        <SiteNav />
 
         <header className="mt-10 grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-7 sm:mt-14 sm:grid-cols-[1fr_auto] sm:gap-x-12">
           <div className="col-span-2 sm:col-span-1">

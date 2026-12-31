@@ -22,6 +22,7 @@ import { lessonById, lessonIndex } from '../../core/academy/lessons'
 import { stageDone, stageProgress } from '../../core/academy/stages'
 import { practicePosition } from '../../core/academy/teach/practice'
 import { teachSolve, type TeachStep } from '../../core/academy/teach/teach'
+import { describeCube } from '../../core/puzzles/cube3/describe'
 import { movesFromAlg } from '../../core/puzzles/cube3/logic'
 import { scrambleFromParam } from '../../core/puzzles/scrambleText'
 import { createFistLockState, fistLockProgress, stepFistLock } from '../../core/gestures/fistLock'
@@ -142,6 +143,10 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     const all = plugin.faceletColors(state)
     return Object.fromEntries(CENTRE_SLOTS.map(([f, slot]) => [f, shown(all.get(slot)?.[f] ?? '#000000')]))
   }, [plugin, state, shown])
+  const inWords = useMemo(
+    () => (plugin?.id === 'cube3' && state ? describeCube(state, (hex) => (lesson ? (FLIP_COLORS[hex] ?? hex) : hex)) : null),
+    [plugin, state, lesson],
+  )
   const solvedColours = useMemo(
     () => (plugin?.id === 'cube3' ? Object.fromEntries(Object.entries(plugin.colorScheme).map(([f, hex]) => [f, shown(hex)])) : null),
     [plugin, shown],
@@ -552,7 +557,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   useEffect(() => {
     if (timer.end === null || timer.start === null || loggedSolveRef.current === timer.end) return
     loggedSolveRef.current = timer.end
-    recordUsage({ k: 'solve', at: timer.end, ms: timer.end - timer.start, moves: moveCount, m: dominantMethod(attemptMethodsRef.current), help: assisted, ranked })
+    recordUsage({ k: 'solve', at: timer.end, ms: timer.end - timer.start, moves: moveCount, m: dominantMethod(attemptMethodsRef.current), help: assisted, ranked, p: puzzleId as PuzzleId })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timer.end])
   // Written when the page is hidden or the screen is left, not on every turn.
@@ -871,9 +876,22 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               onAnimationComplete={handleAnimationComplete}
               cameraLocked={cameraLocked}
               previewLayer={signsActive && heldSigns[0] ? LAYER_SLICE[heldSigns[0].layer] : null}
+              label={`${plugin.displayName}, ${solved ? 'solved' : 'scrambled'}. Turn a layer with the keys R, U, F, L, D, B, M, E and S; hold Shift to turn it back.`}
               guideMove={guide ? guide.steps[guide.index] : (teach?.pending[0]?.replace('~', '') ?? null)}
               focusSlots={teach ? [...teach.step.focus.pieces, ...(teach.step.focus.target ? [teach.step.focus.target] : [])] : null}
             />
+
+            {/* The cube in words. Not announced on every turn, but there to be read at any time. */}
+            {inWords && (
+              <div className="sr-only" data-testid="cube-in-words">
+                <h2>The cube, face by face</h2>
+                <ul>
+                  {inWords.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* A solve you made, or a lesson you finished: once, and briefly, under everything else on the stage. */}
             {((timer.end !== null && solved) || lessonDone) && (
