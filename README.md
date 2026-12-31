@@ -6,50 +6,26 @@
 
 **Solve a Rubik's Cube with your hands.**
 
-[**Live demo**](https://cubepalm.vercel.app) &nbsp;·&nbsp; [Run it locally](#run-it-locally) &nbsp;·&nbsp; [Help build it](#help-build-it)
+[![CI](https://github.com/JayGuri/cubepalm/actions/workflows/ci.yml/badge.svg)](https://github.com/JayGuri/cubepalm/actions/workflows/ci.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-FFD500)](LICENSE)
 
-<img src="docs/screenshots/home.png" alt="CubePalm home page: a cube that scrambles and solves itself" width="860" />
+[**Play it now**](https://cubepalm.vercel.app) &nbsp;·&nbsp; [Run it locally](#run-it-locally) &nbsp;·&nbsp; [How it works](#how-it-works-briefly) &nbsp;·&nbsp; [Help build it](#help-build-it)
+
+<img src="docs/screenshots/solve.gif" alt="Guide me solving a scrambled cube: an arrow on the cube shows each turn until it is solved" width="860" />
 
 </div>
 
-## What it is
+CubePalm is a Rubik's Cube and a Mirror Cube that run in your browser. Hold a few fingers up to your webcam and a layer of the cube turns. No webcam? A mouse, a keyboard or a touch screen works too.
 
-CubePalm is a Rubik's Cube and a Mirror Cube that run in your browser. Hold a few fingers up to your webcam and a layer of the cube turns. Hand tracking, solving and drawing all happen on your device, so there is no server and your camera feed never leaves it.
+Hand tracking, solving and drawing all happen on your device. There is no server and no account, and your camera feed never leaves the page.
 
 It is a passion project of mine. I wrote the solver from scratch, and I tried to measure the parts that can be measured. The name comes from the idea of a cube in the palm of your hand, with nothing in it: your open hand in front of a webcam is the controller.
 
-## What you can do
+## Turn it with your hands
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/signs.png" alt="Try a hand sign on the home page" /><br /><b>Try a sign without a webcam.</b> Raise fingers, hold, and a real layer turns. The left hand is blue and the right hand is yellow everywhere in the app.</td>
-<td width="50%"><img src="docs/screenshots/play.png" alt="Guided solve with an arrow on the cube" /><br /><b>Guide me.</b> An arrow shows the next move on the cube, with the key and the finger sign beside it. You stay looking at the cube, not a list of moves.</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/mirror.png" alt="The blue Mirror Cube" /><br /><b>The Mirror Cube.</b> One colour, uneven blocks. It is solved when the blocks make a clean cube again.</td>
-<td width="50%"><img src="docs/screenshots/academy.png" alt="An Academy lesson" /><br /><b>The Academy.</b> Eight short lessons, each with a goal that fills as you go, practice positions, a demo, and the fingers to use.</td>
-</tr>
-</table>
+<img src="docs/screenshots/signs.gif" alt="Raising fingers on a drawn hand: the right hand turns a layer clockwise, the left hand turns it back" width="860" />
 
-You solve the cube yourself by default. Ask for a guide and an arrow shows the next move. The right hand turns a layer clockwise and the left hand turns it back, so you never think about direction. Every layer turn is available, slices included, from a small alphabet of finger signs.
-
-A scramble is the start of the attempt, and it stays that way. **Undo** takes back your own turns one at a time and stops at the scramble; **Reset** drops them all and returns to the same scramble with the clock at zero. Neither can walk back through the scramble to a solved cube. That is what **Solve for me** is for, and using it (or the guide) marks the attempt "with help".
-
-The arrow beside Scramble sets up a scramble of your own: type or paste it (`R U2 F' L D2`), or tap it in with the on-screen buttons, to practise one position as often as you like. A scramble you chose does not count toward your best time. The same dialog copies a link that sets the scramble up for whoever opens it.
-
-You can leave in the middle. The cube, the scramble and the clock are kept on your device, so a refresh carries on where you were. Finished solves are kept too: the stats page has your best, your averages of 5 and 12, and a chart.
-
-### The keyboard
-
-| Key | Does |
-|---|---|
-| R U F L D B | Turn that face; with Shift, the other way |
-| M E S | Turn a middle layer |
-| Alt with a letter | A half turn |
-| Backspace, or Ctrl+Z | Undo |
-| Space | Lock the view |
-
-### The signs
+Hold a sign until the ring fills, and that layer turns. The right hand turns it clockwise and the left hand turns it back, so you never think about direction. You can try this on the [home page](https://cubepalm.vercel.app) without a webcam.
 
 Four fingers, read as on or off. Counting from the index finger picks **R, U, F**; counting from the little finger picks **L, D, B**.
 
@@ -62,6 +38,32 @@ Four fingers, read as on or off. Counting from the index finger picks **R, U, F*
 | S | index, middle, little | Standing slice | | | | |
 
 An open hand moving orbits the camera, two open hands spreading zoom it, and a closed fist held still locks the view.
+
+## What you can do
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/academy.png" alt="An Academy lesson" /><br /><b>Learn to solve it.</b> Eight short lessons, each with a goal that fills as you go, practice positions, a demo, and a guide that explains every step.</td>
+<td width="50%"><img src="docs/screenshots/mirror.png" alt="The blue Mirror Cube" /><br /><b>Try the Mirror Cube.</b> One colour, uneven blocks. It is solved when the blocks make a clean cube again.</td>
+</tr>
+</table>
+
+- **Solve it yourself, or ask.** *Guide me* shows the next move as an arrow on the cube. *Solve for me* plays the whole solution. Either one marks the attempt "with help", so your best times stay your own.
+- **Undo and Reset stop at the scramble.** They take back your turns, never the scramble's, so neither one solves the cube for you.
+- **Leave in the middle.** The cube, the scramble and the clock are kept on your device, and a refresh carries on where you were.
+- **See your progress.** The stats page has your best time, your averages of 5 and 12, and a chart of your solves.
+- **Practise or share one scramble.** Type it, paste it (`R U2 F' L D2`) or tap it in, then copy a link that sets it up for whoever opens it. A scramble you chose does not count toward your best time.
+- **Play offline** after the first visit.
+
+### The keyboard
+
+| Key | Does |
+|---|---|
+| R U F L D B | Turn that face; with Shift, the other way |
+| M E S | Turn a middle layer |
+| Alt with a letter | A half turn |
+| Backspace, or Ctrl+Z | Undo |
+| Space | Lock the view |
 
 ## Run it locally
 
@@ -96,6 +98,19 @@ The long version is in [`docs/MATH.md`](docs/MATH.md), and the [How it works](ht
 - **Teaching.** Each lesson is a question asked of the cube ("are all four white edges in place?"), checked live to fill the progress bar. A teaching solver (`src/core/academy/teach/`) solves any cube with the same layer-by-layer method, one explained step at a time, and is tested against thousands of random cubes.
 - **Checking.** Every solution and lesson is checked against a second, independent cube engine (cubing.js).
 
+## What it needs, and what happens when it doesn't get it
+
+| | Needs | If it is missing |
+|---|---|---|
+| **The cube** | WebGL, which every current Chrome, Edge, Firefox and Safari has | A message says how to turn hardware acceleration on. If the browser takes the graphics context away mid-session, the cube is rebuilt when it comes back |
+| **Hands** | A webcam, and HTTPS or localhost (browsers only hand out the camera there) | A plain message says whether the camera is blocked, missing or busy. Mouse and keyboard keep working |
+| **Your progress** | Browser storage | It works without it, but forgets. Nothing is on a server, so progress does not follow you to another device |
+| **Hand tracking** | A background worker and a graphics card | Without the worker it runs on the main thread at a rate the device can afford; without the graphics card it uses the processor. Slower, still works |
+| **The solver** | A background worker | If the worker fails to load, crashes or goes quiet, the solver moves to the main thread and carries on. If even that fails, the page says so and offers a retry; the cube stays playable |
+| **Offline** | One visit while online | The app, fonts and solver are cached. Hand tracking is cached the first time Hands is used |
+
+Camera frames never pass through React: the hand model runs in a worker, the skeleton is drawn straight to its canvas, and the 3D scene only redraws when something changes, so a cube sitting still costs nothing. On a touch screen a row of turn buttons stands in for the keyboard. On a phone the cube draws at a lower pixel ratio and the background search uses fewer workers, and that search pauses whenever the tab is hidden. Every push runs the type check, lint, unit tests and browser tests in GitHub Actions.
+
 ## What is measured and what is not
 
 The parts that could be measured have been, by scripts in the repository that anyone can re-run (`npm run research`). The short version is in the [technical report](docs/REPORT.md).
@@ -112,19 +127,6 @@ The parts that could be measured have been, by scripts in the repository that an
 | What changed lately? | | [CHANGELOG.md](docs/CHANGELOG.md) |
 
 The gap is people. Every hand-reading number above comes from a model hand, not real ones, and that is the thing I most want to fix. If you have ten minutes and a webcam, you can help: [STUDY.md](docs/STUDY.md).
-
-## What it needs, and what happens when it doesn't get it
-
-| | Needs | If it is missing |
-|---|---|---|
-| **The cube** | WebGL, which every current Chrome, Edge, Firefox and Safari has | A message says how to turn hardware acceleration on. If the browser takes the graphics context away mid-session, the cube is rebuilt when it comes back |
-| **Hands** | A webcam, and HTTPS or localhost (browsers only hand out the camera there) | A plain message says whether the camera is blocked, missing or busy. Mouse and keyboard keep working |
-| **Your progress** | Browser storage | It works without it, but forgets. Nothing is on a server, so progress does not follow you to another device |
-| **Hand tracking** | A background worker and a graphics card | Without the worker it runs on the main thread at a rate the device can afford; without the graphics card it uses the processor. Slower, still works |
-| **The solver** | A background worker | If the worker fails to load, crashes or goes quiet, the solver moves to the main thread and carries on. If even that fails, the page says so and offers a retry; the cube stays playable |
-| **Offline** | One visit while online | The app, fonts and solver are cached. Hand tracking is cached the first time Hands is used |
-
-Camera frames never pass through React: the hand model runs in a worker, the skeleton is drawn straight to its canvas, and the 3D scene only redraws when something changes, so a cube sitting still costs nothing. On a touch screen a row of turn buttons stands in for the keyboard. On a phone the cube draws at a lower pixel ratio and the background search uses fewer workers, and that search pauses whenever the tab is hidden. Every push runs the type check, lint, unit tests and browser tests in GitHub Actions.
 
 ## How the code is laid out
 
