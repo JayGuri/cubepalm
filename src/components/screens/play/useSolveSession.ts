@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Move } from '../../../core/puzzles/PuzzlePlugin'
 import { quarterTurns } from '../../../core/solvers/kociemba'
+import type { SavedAttempt } from '../../../state/attempt'
 import { usePuzzleStore } from '../../../state/puzzleStore'
 
 // Best unassisted solve on this device, per puzzle.
@@ -70,6 +71,20 @@ export function useSolveSession(puzzleId: string) {
     setNewBest(false)
   }
 
+  /** Carry on with an attempt from before the page was closed, its clock picking up where it stopped. */
+  const resumeSession = (saved: SavedAttempt, ownMoves: Move[]) => {
+    startSession(saved.scrambleLength, saved.scrambleText, saved.ranked)
+    const session = sessionRef.current
+    session.moves = quarterTurns(ownMoves)
+    session.assisted = saved.assisted
+    setMoveCount(session.moves)
+    setAssisted(saved.assisted)
+    if (saved.elapsedMs === null) return
+    session.start = Date.now() - saved.elapsedMs
+    setClock(Date.now())
+    setTimer({ start: session.start, end: null })
+  }
+
   const countMove = (move: Move, byUser: boolean) => {
     const session = sessionRef.current
     if (session.end !== null) return // already solved; the result stands
@@ -127,5 +142,5 @@ export function useSolveSession(puzzleId: string) {
   }, [running])
   const elapsed = timer.start === null ? 0 : Math.max(0, (timer.end ?? clock) - timer.start)
 
-  return { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, countMove, uncountMove, markAssisted, checkFinish }
+  return { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, resumeSession, countMove, uncountMove, markAssisted, checkFinish }
 }

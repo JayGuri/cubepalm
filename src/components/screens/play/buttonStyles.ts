@@ -36,7 +36,7 @@ export const PANEL =
 export const WELL = 'bg-plastic shadow-[inset_0_1px_3px_rgb(0_0_0/0.6),0_1px_0_rgb(255_255_255/0.04)]'
 /** A key cap, for naming a key on the keyboard. */
 export const KBD =
-  'inline-grid h-5 min-w-5 place-items-center rounded-[5px] bg-raised px-1 font-sans text-[0.7rem] font-bold leading-none text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_-2px_0_rgb(0_0_0/0.5)]'
+  'inline-grid h-5 min-w-5 place-items-center whitespace-nowrap rounded-[5px] bg-raised px-1 font-sans text-[0.7rem] font-bold leading-none text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_-2px_0_rgb(0_0_0/0.5)]'
 
 /** The six sticker colours (the tokens in index.css), for drawing that needs the values themselves. */
 export const STICKER = {

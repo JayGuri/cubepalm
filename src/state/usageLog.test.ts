@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dominantMethod, sanitizeUsage, summariseUsage, type UsageEvent } from './usageLog'
+import { dominantMethod, sanitizeUsage, summariseUsage, trimUsage, type UsageEvent } from './usageLog'
 
 const turn = (m: 'drag' | 'keys' | 'buttons' | 'hands', gap: number | null, g: 'on' | 'off' | 'none' = 'none', at = 1000): UsageEvent => ({ k: 'turn', at, m, gap, g })
 
@@ -9,6 +9,16 @@ describe('the usage log', () => {
     const junk = [null, 7, 'text', { k: 'turn', at: 1, m: 'telepathy', gap: 1, g: 'none' }, { k: 'turn', at: -5, m: 'keys', gap: 1, g: 'none' }, { k: 'solve', at: 1, ms: 'fast' }, { k: 'unknown', at: 1 }]
     expect(sanitizeUsage([...good, ...junk])).toEqual(good)
     for (const notAList of [null, {}, 'x', 3]) expect(sanitizeUsage(notAList)).toEqual([])
+  })
+
+  it('drops the oldest turns when full, and keeps every solve', () => {
+    const solve: UsageEvent = { k: 'solve', at: 1, ms: 61000, moves: 58, m: 'keys', help: false, ranked: true }
+    const turns = Array.from({ length: 8100 }, (_, i) => turn('keys', 400, 'none', i))
+    const kept = trimUsage([solve, ...turns, solve])
+    expect(kept).toHaveLength(8000)
+    expect(kept.filter((e) => e.k === 'solve')).toHaveLength(2)
+    expect(kept[1]).toEqual(turns[102])
+    expect(trimUsage(Array.from({ length: 8001 }, () => solve))).toHaveLength(8000)
   })
 
   it('reports each method on its own', () => {

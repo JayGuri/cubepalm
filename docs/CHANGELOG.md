@@ -1,0 +1,38 @@
+# Changelog
+
+Written for people who use or work on CubePalm. The commit history has the detail.
+
+## January 2027
+
+**New**
+
+- Your solve survives a refresh, a crash or a new release. The clock waits while the page is closed.
+- Your solves: best, averages of 5 and 12, a chart and the latest ten, on the stats page.
+- Send a scramble as a link, from the scramble dialog.
+- Keyboard: M, E and S turn the middle layers; Backspace or Ctrl+Z (Cmd+Z) undoes a turn.
+- The cube is described face by face, in words, for screen readers.
+
+**Fixed**
+
+- Holding a key no longer turns a layer over and over.
+- Undo pressed while a turn is still waiting takes back that turn, not the one before it.
+- A few bad camera frames no longer stop hand tracking. If the camera is unplugged or taken by another app, the page says so and offers Try again.
+- An address like `/play/constructor` shows the not-found page instead of crashing.
+- Offline, the site keeps its own fonts.
+- On the stats page, two input methods that measure the same are no longer called a win for one of them.
+- Red looks red and orange looks orange on every side of the 3×3.
+- The header sits in the same place on every page.
+- The Mirror Cube page no longer describes itself as silver.
+
+**Under the hood**
+
+- All 15 known vulnerabilities in the dependencies are cleared, and CI fails on a new serious one.
+- Strict security headers, and browser tests of the production build under them, offline included.
+- A missing script or style answers 404. It used to answer with the home page, cached for a year.
+- Building while the dev server runs no longer breaks hand tracking on Windows.
+- `FreePlay.tsx` is split further: hand signs, solution playback, the teaching guide and usage logging are hooks of their own.
+- CI runs on Node 22.
+
+## October 2026
+
+The first public version: the 3×3 and the Mirror Cube, hand signs, the solver, the guided solve, the eight-lesson Academy, the How it works page, the research and its report, and the MIT licence.

@@ -3,7 +3,7 @@ import { CameraDebugOverlay } from '../../CameraDebugOverlay'
 import { GestureConfidenceIndicator } from '../../GestureConfidenceIndicator'
 import { HAND_COLOR } from '../../../core/gestures/signGestures'
 import type { GestureFeed } from '../../../core/gestures/useHandGestures'
-import { PANEL, STICKER } from './buttonStyles'
+import { PANEL, PANEL_BUTTON, STICKER } from './buttonStyles'
 import { FaceGlyph } from './FaceGlyph'
 
 /** The small live view of your hands, with what the camera currently reads from them. */
@@ -13,6 +13,7 @@ export function CameraPanel({
   tracker,
   ready,
   error,
+  onRetry,
   signs,
 }: {
   videoRef: RefObject<HTMLVideoElement | null>
@@ -22,6 +23,8 @@ export function CameraPanel({
   /** The camera is running and the hand model has loaded. */
   ready: boolean
   error: string | null
+  /** Start the camera again, after an error. */
+  onRetry: () => void
   /** The signs being held right now, as notation (e.g. "R"). */
   signs: string[]
 }) {
@@ -47,9 +50,14 @@ export function CameraPanel({
       {/* What the camera reads (on a narrow stage the panel is small: the reading stays, the hint
           goes). With no camera there is nothing to read, so only the problem is shown. */}
       {error ? (
-        <p className="mt-1 rounded-lg bg-sticker-red/12 px-2 py-1.5 text-[0.7rem] leading-snug text-[#ff9aa8] @min-[40rem]:text-xs" data-testid="gesture-error">
-          {error}
-        </p>
+        <div className="mt-1 rounded-lg bg-sticker-red/12 px-2 py-1.5 text-[0.7rem] leading-snug text-[#ff9aa8] @min-[40rem]:text-xs">
+          <p role="alert" data-testid="gesture-error">
+            {error}
+          </p>
+          <button type="button" data-testid="gesture-retry" onClick={onRetry} className={`${PANEL_BUTTON} mt-1.5 w-full`}>
+            Try again
+          </button>
+        </div>
       ) : (
         <div className="flex items-center justify-between gap-2 px-1.5 pb-0.5 pt-1.5">
           <GestureConfidenceIndicator feed={feed} />

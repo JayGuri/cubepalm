@@ -9,11 +9,13 @@ import { PLACES, placeOf } from './shell/places'
 // the others sit in shadow until you reach for one. On a phone there is no room
 // for six, so it is the logo and the menu, which opens the whole cube.
 
-export function SiteNav({ size = 44 }: { size?: number }) {
+// Every page's header is as wide as the home page's, however narrow the page's own column, so it
+// always lines up at both ends and stays put from one page to the next.
+export function SiteNav() {
   const here = placeOf(useLocation().pathname)
   return (
-    <nav aria-label="Main" className="flex items-center justify-between gap-4">
-      <Logo size={size} />
+    <nav aria-label="Main" className="flex items-center justify-between gap-4 lg:mx-[calc((100%-min(69rem,100vw-4rem))/2)]">
+      <Logo size={44} />
       <div className="flex items-center gap-3">
       <ul className="face-row max-lg:hidden">
         {PLACES.map((p) => {

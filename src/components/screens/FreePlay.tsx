@@ -1,10 +1,10 @@
 import { Alg } from 'cubing/alg'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { GuidePanel, HandsKey, SignsHud } from '../HandsGuide'
 import { LessonPanel } from '../LessonPanel'
 import { PuzzleCanvas } from '../PuzzleCanvas'
-import { SolutionPlayer, type PlaybackSpeed } from '../SolutionPlayer'
+import { SolutionPlayer } from '../SolutionPlayer'
 import { BUTTON, KEY_SURFACE, STICKER, WELL } from './play/buttonStyles'
 import { CameraPanel } from './play/CameraPanel'
 import { FaceGlyph } from './play/FaceGlyph'
@@ -16,34 +16,30 @@ import { SolvedBurst } from './play/SolvedBurst'
 import { MouseTips, TipsButton } from './play/PlayTips'
 import { onPhone, useTips } from './play/useTips'
 import { useGuideState } from './play/useGuideState'
+import { useHandSigns } from './play/useHandSigns'
 import { useMoveQueue } from './play/useMoveQueue'
+import { useSolutionPlayback } from './play/useSolutionPlayback'
 import { useSolveSession } from './play/useSolveSession'
+import { useTeachGuide } from './play/useTeachGuide'
+import { useUsageLogging } from './play/useUsageLogging'
 import { lessonById, lessonIndex } from '../../core/academy/lessons'
 import { stageDone, stageProgress } from '../../core/academy/stages'
 import { practicePosition } from '../../core/academy/teach/practice'
-import { teachSolve, type TeachStep } from '../../core/academy/teach/teach'
+import { describeCube } from '../../core/puzzles/cube3/describe'
 import { movesFromAlg } from '../../core/puzzles/cube3/logic'
-import { createFistLockState, fistLockProgress, stepFistLock } from '../../core/gestures/fistLock'
+import { scrambleFromParam } from '../../core/puzzles/scrambleText'
 import { DEFAULT_THRESHOLDS } from '../../core/gestures/GestureRecognizer'
 import { moveFromKey } from '../../core/gestures/KeyboardAdapter'
-import {
-  activeSigns,
-  createSignState,
-  LAYER_SLICE,
-  stepSigns,
-  type ActiveSign,
-} from '../../core/gestures/signGestures'
+import { LAYER_SLICE } from '../../core/gestures/signGestures'
 import { createGuide, expandSteps, followMove, invertStep } from '../../core/solvers/solveGuide'
-import { createSmoother, signOptions } from '../../core/gestures/signReading'
-import { createGestureFeed, useHandGestures } from '../../core/gestures/useHandGestures'
-import type { GestureEvent } from '../../core/gestures/GestureRecognizer'
-import type { LandmarkFrame } from '../../core/gestures/landmarks'
+import { useHandGestures } from '../../core/gestures/useHandGestures'
 import type { Move, PuzzleId } from '../../core/puzzles/PuzzlePlugin'
+import { loadAttempt, saveAttempt } from '../../state/attempt'
 import { usePuzzleStore } from '../../state/puzzleStore'
 import { getSolverError, getSolverStatus, quarterTurns, retrySolver, subscribeSolverStatus } from '../../core/solvers/kociemba'
 import { useAcademyStore } from '../../state/academyStore'
 import { TURN_MS, useSettingsStore } from '../../state/settingsStore'
-import { dominantMethod, flushUsage, recordUsage, type InputMethod } from '../../state/usageLog'
+import { recordUsage, type InputMethod } from '../../state/usageLog'
 import { applyColorblindPaletteToColors } from '../../core/puzzles/colorblindPalette'
 
 // Each place wears its face's colour: the 3x3 green, the Mirror Cube blue, a lesson orange.
@@ -77,6 +73,7 @@ const FLIP_COLORS: Record<string, string> = {
 
 export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const { puzzleId: routePuzzleId = 'cube3' } = useParams<{ puzzleId: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const lesson = lessonId ? lessonById(lessonId) : undefined
   const puzzleId = lesson ? 'cube3' : routePuzzleId
   const { plugin, state, moveHistory, status, error } = usePuzzleStore()
@@ -84,10 +81,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const startLength = usePuzzleStore((s) => s.startLength)
   const defaultInputMode = useSettingsStore((s) => s.defaultInputMode)
   const colorblindPalette = useSettingsStore((s) => s.colorblindPalette)
-  const swapHands = useSettingsStore((s) => s.swapHands)
-  const signReading = useSettingsStore((s) => s.signReading)
   const baseTurnMs = TURN_MS[useSettingsStore((s) => s.turnSpeed)]
-  const thresholds = DEFAULT_THRESHOLDS
 
   const [inputMode, setInputMode] = useState<InputMode>(defaultInputMode)
   // Hands mode always shows its gesture key until dismissed: there is no
@@ -100,13 +94,26 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const [cameraLocked, setCameraLocked] = useState(false)
   const toggleCameraLock = () => setCameraLocked((v) => !v)
 
+  // Set once the cube on screen is the one this screen asked for, with any saved attempt back on it.
+  const [settled, setSettled] = useState(false)
+  // Read before anything here can write over it.
+  const [saved] = useState(() => (lessonId ? null : loadAttempt(puzzleId as PuzzleId)))
+  const resumeRef = useRef(() => {})
   useEffect(() => {
-    void load(puzzleId as PuzzleId)
+    let current = true
+    void load(puzzleId as PuzzleId).then(() => {
+      if (!current || usePuzzleStore.getState().status !== 'ready') return
+      resumeRef.current()
+      setSettled(true)
+    })
+    return () => {
+      current = false
+    }
   }, [load, puzzleId])
 
   // Mouse and keyboard must keep working while the camera is active (spec 8.6),
   // so the hook only runs at all when the user has switched to hand control.
-  const gestures = useHandGestures({ enabled: inputMode === 'hands', thresholds })
+  const gestures = useHandGestures({ enabled: inputMode === 'hands', thresholds: DEFAULT_THRESHOLDS })
 
   const solved = status === 'ready' && isSolved()
   const face = lesson ? FACE_OF.lesson : puzzleId === 'mirror' ? FACE_OF.mirror : FACE_OF.cube3
@@ -126,138 +133,33 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     const all = plugin.faceletColors(state)
     return Object.fromEntries(CENTRE_SLOTS.map(([f, slot]) => [f, shown(all.get(slot)?.[f] ?? '#000000')]))
   }, [plugin, state, shown])
+  const inWords = useMemo(
+    () => (plugin?.id === 'cube3' && state ? describeCube(state, (hex) => (lesson ? (FLIP_COLORS[hex] ?? hex) : hex)) : null),
+    [plugin, state, lesson],
+  )
   const solvedColours = useMemo(
     () => (plugin?.id === 'cube3' ? Object.fromEntries(Object.entries(plugin.colorScheme).map(([f, hex]) => [f, shown(hex)])) : null),
     [plugin, shown],
   )
 
-  const fistLockRef = useRef(createFistLockState())
-  const [lockHoldProgress, setLockHoldProgress] = useState(0)
-  const signsRef = useRef(createSignState())
-  const [heldSigns, setHeldSigns] = useState<ActiveSign[]>([])
   const signsActive = inputMode === 'hands'
-
-  // Per camera frame: the fist lock and the sign recognizer, whose turns go
-  // through the same animated move queue as every other input. All of it runs
-  // outside React; state is only set when something on screen changes (the ring
-  // around a held sign advances in a dozen steps, not twenty-five times a second).
-  const [cameraFeed] = useState(createGestureFeed)
-  // Precise reading smooths the landmarks first; the filter remembers the last
-  // frames, so it lives across them and is rebuilt when the setting changes.
-  const smoothing = useRef<ReturnType<typeof createSmoother> | null>(null)
-  useEffect(() => {
-    smoothing.current = signReading === 'precise' ? createSmoother() : null
-  }, [signReading, inputMode])
-  const onFrame = (f: LandmarkFrame, events: GestureEvent[]) => {
-    const lock = stepFistLock(fistLockRef.current, f, thresholds.fist)
-    fistLockRef.current = lock.next
-    if (lock.toggled) setCameraLocked((v) => !v)
-    const hold = Math.round(fistLockProgress(lock.next, f.timestampMs) * 20) / 20
-    setLockHoldProgress((prev) => (prev === hold ? prev : hold))
-
-    const opts = signOptions(signReading, swapHands)
-    const r = stepSigns(signsRef.current, smoothing.current ? smoothing.current(f) : f, opts)
-    signsRef.current = r.next
-    for (const e of r.events) userMove(e.move, 'hands')
-    const held = activeSigns(r.next, f.timestampMs, opts).map((s) => ({ ...s, progress: Math.round(s.progress * 12) / 12 }))
-    const key = held.map((s) => `${s.hand}${s.notation}${s.fired}${s.progress}`).join('|')
-    if (key !== heldKeyRef.current) {
-      heldKeyRef.current = key
-      setHeldSigns(held)
-    }
-
-    // Only camera orbit/zoom reach the canvas, and orbit is held while a sign
-    // is up -- a three-finger sign can read as an "open" hand, and holding it
-    // must not drift the camera.
-    const signUp = Boolean(r.next.hands.Left.current || r.next.hands.Right.current)
-    const forCamera = events.filter((e) => e.type === 'ZOOM' || (e.type === 'ORBIT' && !signUp))
-    if (forCamera.length > 0) cameraFeed.emit(f, forCamera)
-  }
-  const heldKeyRef = useRef('')
-  const onFrameRef = useRef(onFrame)
-  onFrameRef.current = onFrame
-  useEffect(() => {
-    if (inputMode !== 'hands') return
-    return gestures.feed.subscribe((f, events) => onFrameRef.current(f, events))
-  }, [gestures.feed, inputMode])
-
-  useEffect(() => {
-    signsRef.current = createSignState()
-    heldKeyRef.current = ''
-    setHeldSigns([])
-    setLockHoldProgress(0)
-  }, [signsActive])
+  const { cameraFeed, heldSigns, lockHoldProgress } = useHandSigns({
+    active: signsActive,
+    feed: gestures.feed,
+    onTurn: (move) => userMove(move, 'hands'),
+    onToggleLock: toggleCameraLock,
+  })
 
   // Every turn -- drag, gesture, key, scramble, solve -- waits in this one queue.
-  const { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef: queueGenRef, handleAnimationComplete, drainQueue, enqueueMoves, flushQueue } = useMoveQueue()
+  const { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef: queueGenRef, handleAnimationComplete, drainQueue, enqueueMoves, dropLastQueued, flushQueue } = useMoveQueue()
   const [queueError, setQueueError] = useState<string | null>(null)
 
   // --- Counters ------------------------------------------------------------
-  const { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, countMove, uncountMove, markAssisted, checkFinish } =
+  const { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, resumeSession, countMove, uncountMove, markAssisted, checkFinish } =
     useSolveSession(puzzleId)
 
-  // --- Solution playback ----------------------------------------------------
-  // "Solve for me" finds a solution, then plays it back where it can be paused,
-  // stepped through either way and sped up.
-  const [solution, setSolution] = useState<{ moves: Move[]; index: number } | null>(null)
-  const solutionRef = useRef<{ moves: Move[]; index: number } | null>(null)
-  const [solveStatus, setSolveStatus] = useState<'off' | 'solving' | 'ready'>('off')
-  const solveTokenRef = useRef(0)
-  const solveActiveRef = useRef(false)
-  const [playing, setPlaying] = useState(false)
-  const [speed, setSpeed] = useState<PlaybackSpeed>(1)
-  const [solutionOptimal, setSolutionOptimal] = useState(false)
-  const setSolutionBoth = (next: { moves: Move[]; index: number } | null) => {
-    solutionRef.current = next
-    setSolution(next)
-  }
-
-  const closeSolution = () => {
-    solveTokenRef.current++
-    solveActiveRef.current = false
-    setPlaying(false)
-    setSolutionBoth(null)
-    setSolveStatus('off')
-  }
-
-  useEffect(() => {
-    if (!playing) return
-    let alive = true
-    void (async () => {
-      await drainQueue()
-      if (!alive) return
-      const s = solutionRef.current
-      if (!s || s.index >= s.moves.length) {
-        setPlaying(false)
-        return
-      }
-      // Count the move first, then play it: pausing at any instant leaves the
-      // index and the cube in agreement.
-      setSolutionBoth({ ...s, index: s.index + 1 })
-      countMove(s.moves[s.index], false)
-      void enqueueMoves([s.moves[s.index]]).then(checkFinish)
-    })()
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, solution?.index])
-
-  const stepSolution = (direction: 1 | -1) => {
-    const s = solutionRef.current
-    if (!s || playing) return
-    if (direction === 1 && s.index < s.moves.length) {
-      setSolutionBoth({ ...s, index: s.index + 1 })
-      countMove(s.moves[s.index], false)
-      void enqueueMoves([s.moves[s.index]]).then(checkFinish)
-    } else if (direction === -1 && s.index > 0) {
-      const m = s.moves[s.index - 1]
-      const back = { alg: m.alg.invert(), snapAngleDeg: m.snapAngleDeg }
-      setSolutionBoth({ ...s, index: s.index - 1 })
-      countMove(back, false)
-      void enqueueMoves([back])
-    }
-  }
+  const player = useSolutionPlayback({ drainQueue, enqueueMoves, countMove, checkFinish })
+  const { solution, solveStatus, closeSolution } = player
 
   // --- Academy lessons ---------------------------------------------------------
   const completeLesson = useAcademyStore((s) => s.complete)
@@ -292,53 +194,8 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     if (lesson?.goal) setupCase(-1, practicePosition(lesson.id))
   }
 
-  // --- Guide me through it: the teaching solver, one step at a time ---------------
-  // The step on show, and the quarter turns of it still to make. The learner's
-  // turns are matched against them; a turn that is not the one asked for, or
-  // an Undo, makes the solver look again from wherever the cube is.
   const [randomSetup, setRandomSetup] = useState<string | null>(null)
-  const [teach, setTeachState] = useState<{ step: TeachStep; total: number; pending: string[] } | null>(null)
-  const teachRef = useRef(teach)
-  const setTeach = (t: typeof teach) => {
-    teachRef.current = t
-    setTeachState(t)
-  }
-  const teachToken = useRef(0)
-  const stopTeach = () => {
-    teachToken.current++
-    if (teachRef.current) setTeach(null)
-  }
-  // A half turn is two quarter turns that may go either way round ("F~"), so long as both go the same way.
-  const quarters = (moves: string[]) => moves.flatMap((m) => (m.includes('2') ? [`${m[0]}~`, `${m[0]}~`] : [m]))
-  const beginTeach = async (note?: string) => {
-    const token = ++teachToken.current
-    await drainQueue()
-    if (token !== teachToken.current) return
-    const { state: now } = usePuzzleStore.getState()
-    if (!now) return
-    if (lesson?.goal && stageDone(lesson.goal, now)) return setTeach(null)
-    const step = teachSolve(now)[0]
-    if (!step) return setTeach(null)
-    const pending = quarters(step.moves)
-    setTeach({ step, total: pending.length, pending })
-    setLessonNote(note ?? null)
-  }
-  // Called with each turn the learner makes, before it lands.
-  const followTeach = (move: Move) => {
-    const t = teachRef.current
-    if (!t) return
-    let pending = t.pending
-    let off = false
-    for (const q of expandSteps([move])) {
-      const p = pending[0]
-      if (!p || !(p === q || (p.endsWith('~') && p[0] === q[0]))) off = true
-      else if (p.endsWith('~') && pending[1]?.[0] === q[0] && pending[1].endsWith('~')) pending = [q, ...pending.slice(2)]
-      else pending = pending.slice(1)
-    }
-    if (off) void beginTeach('That was not the turn shown, so the guide has looked again from here.')
-    else if (!pending.length) void beginTeach()
-    else setTeach({ ...t, pending })
-  }
+  const { teach, beginTeach, stopTeach, followTeach, reteach } = useTeachGuide(lesson, drainQueue, setLessonNote)
 
   const checkLesson = () => {
     if (!lesson) return
@@ -371,11 +228,8 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     if (!lesson || !c) return
     closeSolution()
     setupCase(caseIndex)
-    solveActiveRef.current = true
-    setSolutionBoth({ moves: movesFromAlg(new Alg(c.solution)), index: 0 })
     setWatched(true)
-    setSolveStatus('ready')
-    setPlaying(true)
+    player.playSolution(movesFromAlg(new Alg(c.solution)))
   }
 
   const showMe = () => {
@@ -452,7 +306,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const userMove = (move: Move, method: InputMethod = 'drag') => {
     // A scramble is being dealt: a turn now would be buried in the middle of it.
     if (busyRef.current) return
-    if (solveActiveRef.current) closeSolution()
+    if (player.isActive()) closeSolution()
     logTurn(move, method)
     countMove(move, true)
     followTeach(move)
@@ -506,51 +360,10 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     if (!guideOptimalRef.current) refineGuide()
   }
 
+  const logTurn = useUsageLogging({ puzzleId, timer, moveCount, assisted, ranked, guideRef })
+
   // Stable identity, so the 3D canvas (which takes this as a prop) is not
   // re-rendered every time this screen is -- the timer alone ticks 5 times a second.
-  // ---- The usage log (this device only; see src/state/usageLog.ts) -----------
-  const lastTurnAtRef = useRef<number | null>(null)
-  const attemptMethodsRef = useRef<InputMethod[]>([])
-  const logTurn = (move: Move, method: InputMethod) => {
-    const now = Date.now()
-    const g = guideRef.current
-    const asked = g ? g.steps[g.index] : null
-    recordUsage({
-      k: 'turn',
-      at: now,
-      m: method,
-      gap: lastTurnAtRef.current === null ? null : now - lastTurnAtRef.current,
-      g: asked === null ? 'none' : expandSteps([move])[0] === asked ? 'on' : 'off',
-    })
-    lastTurnAtRef.current = now
-    attemptMethodsRef.current.push(method)
-  }
-  // A new attempt (the clock back at zero): gaps and the method tally start over.
-  useEffect(() => {
-    if (timer.start !== null) return
-    lastTurnAtRef.current = null
-    attemptMethodsRef.current = []
-  }, [timer.start])
-  // A scrambled cube solved: one line in the log.
-  const loggedSolveRef = useRef<number | null>(null)
-  useEffect(() => {
-    if (timer.end === null || timer.start === null || loggedSolveRef.current === timer.end) return
-    loggedSolveRef.current = timer.end
-    recordUsage({ k: 'solve', at: timer.end, ms: timer.end - timer.start, moves: moveCount, m: dominantMethod(attemptMethodsRef.current), help: assisted, ranked })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timer.end])
-  // Written when the page is hidden or the screen is left, not on every turn.
-  useEffect(() => {
-    const onHide = () => {
-      if (document.hidden) flushUsage()
-    }
-    document.addEventListener('visibilitychange', onHide)
-    return () => {
-      document.removeEventListener('visibilitychange', onHide)
-      flushUsage()
-    }
-  }, [])
-
   const userMoveRef = useRef(userMove)
   userMoveRef.current = userMove
   const handleMove = useCallback((move: Move | null) => {
@@ -609,6 +422,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   // like any other, except that it cannot set a best time. An empty scramble is
   // a solved cube.
   const applyCustomScramble = (notation: string[]) => {
+    const plugin = usePuzzleStore.getState().plugin
     if (!plugin) return
     stopGuide()
     closeSolution()
@@ -628,20 +442,75 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   }
   const [scrambleDialogOpen, setScrambleDialogOpen] = useState(false)
 
+  // --- An attempt survives a refresh -------------------------------------------
+  resumeRef.current = () => {
+    // A link with a scramble in it wins over what was here. It is used once: taken out of the
+    // address, so that a refresh carries on with the attempt instead of starting it over.
+    const linked = lesson ? null : searchParams.get('scramble')
+    if (linked !== null) {
+      setSearchParams({}, { replace: true })
+      const { turns, error: problem } = scrambleFromParam(linked)
+      if (!problem && turns.length > 0) return applyCustomScramble(turns)
+      setQueueError(`The scramble in that link could not be read. ${problem ?? ''}`.trim())
+    }
+    if (!saved) return
+    const moves = saved.moves.map((n) => ({ alg: new Alg(n), snapAngleDeg: 90 }))
+    usePuzzleStore.getState().restore(moves, saved.startLength)
+    resumeSession(saved, moves.slice(saved.startLength))
+    beginSearch()
+  }
+  // Kept up to date with every turn, and with the clock when the page is left. Nothing is kept
+  // of a solved attempt, an untouched cube, or a scramble still being dealt.
+  const saveNow = () => {
+    if (lesson || !settled) return
+    const now = usePuzzleStore.getState()
+    const worthKeeping = !busyRef.current && now.moveHistory.length > 0 && timer.end === null
+    saveAttempt(
+      puzzleId as PuzzleId,
+      worthKeeping
+        ? {
+            moves: now.moveHistory.map((m) => m.alg.toString()),
+            startLength: now.startLength,
+            scrambleLength,
+            scrambleText,
+            ranked,
+            assisted,
+            elapsedMs: timer.start === null ? null : Date.now() - timer.start,
+          }
+        : null,
+    )
+  }
+  const saveNowRef = useRef(saveNow)
+  saveNowRef.current = saveNow
+  useEffect(() => saveNowRef.current(), [settled, moveHistory, startLength, busy, scrambleText, assisted, timer])
+  useEffect(() => {
+    const onLeave = () => saveNowRef.current()
+    window.addEventListener('pagehide', onLeave)
+    return () => {
+      window.removeEventListener('pagehide', onLeave)
+      onLeave()
+    }
+  }, [])
+
   const handleUndo = () => {
+    if (busyRef.current) return
     closeSolution()
     setLessonNote(null)
-    const last = usePuzzleStore.getState().moveHistory.at(-1)
-    undo()
-    if (last) {
-      recordUsage({ k: 'undo', at: Date.now() })
-      uncountMove(last)
-      checkFinish()
+    // A turn still waiting to animate is newer than anything on the cube.
+    let last = dropLastQueued()
+    if (!last) {
+      const now = usePuzzleStore.getState()
+      if (now.moveHistory.length <= now.startLength) return
+      last = now.moveHistory.at(-1)!
+      undo()
     }
-    if (lesson && teachRef.current) void beginTeach()
+    recordUsage({ k: 'undo', at: Date.now() })
+    uncountMove(last)
+    checkFinish()
+    reteach()
     const g = guideRef.current
     if (!g) forgetSearch()
-    if (!g || lesson || !last) return
+    if (!g || lesson) return
     const taken = last.alg.toString()
     if (g.index > 0 && g.steps[g.index - 1] === taken) {
       // Undid the step just taken: show it again.
@@ -654,35 +523,32 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     }
   }
 
+  const handleUndoRef = useRef(handleUndo)
+  handleUndoRef.current = handleUndo
+
   const handleSolve = async () => {
     if (!plugin || !state) return
     stopGuide()
-    closeSolution()
-    const token = solveTokenRef.current
-    solveActiveRef.current = true
+    const token = player.beginSolving()
     markAssisted()
-    setSolveStatus('solving')
     setQueueError(null)
     try {
       await drainQueue()
       const { state: now, moveHistory: history } = usePuzzleStore.getState()
       const solved = await plugin.solve(now!, history, 'normal')
-      if (token !== solveTokenRef.current) return // stopped or superseded while thinking
+      if (!player.isCurrent(token)) return // stopped or superseded while thinking
       // The background search may have found something shorter while the cube sat still.
       const ready = foundRef.current?.length === history.length ? foundRef.current : null
       const better = ready && ready.steps.length < expandSteps(solved.moves).length
       const moves = better ? movesFromAlg(new Alg(ready.steps.join(' '))) : solved.moves
       const optimal = better ? ready.optimal : solved.optimal
-      setSolutionOptimal(optimal)
       if (moves.length === 0) {
         closeSolution()
         return
       }
-      setSolutionBoth({ moves, index: 0 })
-      setSolveStatus('ready')
-      setPlaying(true)
+      player.playSolution(moves, optimal)
     } catch (e) {
-      if (token === solveTokenRef.current) {
+      if (player.isCurrent(token)) {
         setQueueError((e as Error).message)
         closeSolution()
       }
@@ -694,22 +560,27 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   useEffect(() => {
     if (status !== 'ready' || !plugin) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey) return
       // Typing in a field (the scramble box, say) is typing, not turning the cube.
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return
-      if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+      if (((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') || e.key === 'Backspace') {
         e.preventDefault()
-        setCameraLocked((v) => !v)
+        handleUndoRef.current()
         return
       }
-      const move = moveFromKey({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey }, plugin.snapAngleDeg)
+      if (e.metaKey || e.ctrlKey) return
+      if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        if (!e.repeat) setCameraLocked((v) => !v)
+        return
+      }
+      const move = moveFromKey(e, plugin.snapAngleDeg)
       if (!move) return
       e.preventDefault()
-      userMove(move, 'keys')
+      // One press, one turn: a key held down repeats itself about thirty times a second.
+      if (!e.repeat) userMoveRef.current(move, 'keys')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, plugin])
 
   // The guide strip or the solution player is up.
@@ -786,14 +657,27 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               gestureFeed={inputMode === 'hands' ? cameraFeed : null}
               colorblindPalette={colorblindPalette}
               colorRemap={lesson ? FLIP_COLORS : undefined}
-              turnMs={solveStatus === 'ready' ? Math.round(baseTurnMs / speed) : baseTurnMs}
+              turnMs={solveStatus === 'ready' ? Math.round(baseTurnMs / player.speed) : baseTurnMs}
               animatingMove={animatingMove}
               onAnimationComplete={handleAnimationComplete}
               cameraLocked={cameraLocked}
               previewLayer={signsActive && heldSigns[0] ? LAYER_SLICE[heldSigns[0].layer] : null}
+              label={`${plugin.displayName}, ${solved ? 'solved' : 'scrambled'}. Turn a layer with the keys R, U, F, L, D, B, M, E and S; hold Shift to turn it back.`}
               guideMove={guide ? guide.steps[guide.index] : (teach?.pending[0]?.replace('~', '') ?? null)}
               focusSlots={teach ? [...teach.step.focus.pieces, ...(teach.step.focus.target ? [teach.step.focus.target] : [])] : null}
             />
+
+            {/* The cube in words. Not announced on every turn, but there to be read at any time. */}
+            {inWords && (
+              <div className="sr-only" data-testid="cube-in-words">
+                <h2>The cube, face by face</h2>
+                <ul>
+                  {inWords.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* A solve you made, or a lesson you finished: once, and briefly, under everything else on the stage. */}
             {((timer.end !== null && solved) || lessonDone) && (
@@ -804,7 +688,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
             {!lesson && inputMode === 'mouse' && !tips.open && !panelOpen && <TipsButton onClick={tips.show} />}
 
             {inputMode === 'hands' && (
-              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} error={gestures.error} signs={heldSigns.map((h) => h.notation)} />
+              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} error={gestures.error} onRetry={gestures.retry} signs={heldSigns.map((h) => h.notation)} />
             )}
 
             {/* In Hands mode the top-left corner holds the instructions: the sign key, or the guide when it is up. */}
@@ -846,13 +730,13 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
                   status={solveStatus}
                   moves={solution?.moves.map((m) => m.alg.toString()) ?? []}
                   index={solution?.index ?? 0}
-                  playing={playing}
-                  speed={speed}
+                  playing={player.playing}
+                  speed={player.speed}
                   steps={solution ? expandSteps(solution.moves).length : 0}
-                  optimal={solutionOptimal && !lesson}
-                  onPlayPause={() => setPlaying((v) => !v)}
-                  onStep={stepSolution}
-                  onSpeed={setSpeed}
+                  optimal={player.optimal && !lesson}
+                  onPlayPause={player.togglePlaying}
+                  onStep={player.stepSolution}
+                  onSpeed={player.setSpeed}
                   onClose={closeSolution}
                 />
               )}

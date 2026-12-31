@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { clearUsage, currentUsage, flushUsage, METHOD_NAME, summariseUsage, type MethodSummary } from '../../state/usageLog'
+import { summariseSolves } from '../../state/solveStats'
 import { StickerGrid } from '../cube/StickerGrid'
 import { MethodBars, type Bar } from '../pages/MethodBars'
+import { SolveHistory } from '../pages/SolveHistory'
 import { PageFrame } from '../pages/PageFrame'
 import { scrambled } from '../pages/scramble'
 import { formatTime } from './play/useSolveSession'
 
-// How the input methods compare on this device: pace, mistakes with the guide
+// Your solves, and how the input methods compare on this device: pace, mistakes with the guide
 // up, and solve times. The numbers come from the usage log, which never leaves
 // the browser unless the player downloads it.
 
@@ -23,6 +25,8 @@ function takeaway(bars: Bar[], better: 'more' | 'less', lead: (name: string) => 
   const known = bars.filter((b): b is Bar & { value: number } => b.value !== null)
   if (known.length < 2) return otherwise
   const best = known.reduce((a, b) => ((better === 'more' ? b.value > a.value : b.value < a.value) ? b : a))
+  // Two that read the same are a tie, not a winner.
+  if (known.some((b) => b !== best && b.text === best.text)) return otherwise
   return lead(best.name)
 }
 
@@ -33,23 +37,26 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(url)
 }
 
+const PUZZLES = [
+  { id: 'cube3', name: '3×3 Cube' },
+  { id: 'mirror', name: 'Mirror Cube' },
+] as const
+
 const EMPTY_FACE = scrambled(9, [], 4)
 
 export function Stats() {
   // Read once per visit (and again after clearing): the log does not change while this screen is open.
   const [events, setEvents] = useState(() => [...currentUsage()])
   const summary = useMemo(() => summariseUsage(events), [events])
+  const histories = PUZZLES.map(({ id, name }) => ({ name, summary: summariseSolves(events, id) })).filter((h) => h.summary.solves.length > 0)
   const used = summary.methods.filter((m) => m.turns > 0)
   const paceBars: Bar[] = used.map((m) => ({ name: METHOD_NAME[m.method], value: m.turnsPerMinute, text: m.turnsPerMinute === null ? '' : String(Math.round(m.turnsPerMinute)) }))
   const offBars: Bar[] = used.map((m) => ({ name: METHOD_NAME[m.method], value: m.offTrackRate === null ? null : m.offTrackRate * 100, text: m.offTrackRate === null ? '' : `${(m.offTrackRate * 100).toFixed(1)}%` }))
 
   return (
     <PageFrame wide>
-      <h1 className="font-display mt-10 text-3xl font-extrabold tracking-tight sm:mt-12 sm:text-4xl">How you turn the cube</h1>
-      <p className="mt-3 max-w-xl text-fg-muted">
-        Every turn you make is noted with the method that made it, on this device only. Nothing is sent anywhere. With enough turns this
-        shows which way of turning is quickest for you and which goes wrong least.
-      </p>
+      <h1 className="font-display mt-10 text-3xl font-extrabold tracking-tight sm:mt-12 sm:text-4xl">Your numbers</h1>
+      <p className="mt-3 max-w-xl text-fg-muted">Your solves, and every turn you make with the method that made it, noted on this device only. Nothing is sent anywhere.</p>
 
       {used.length === 0 ? (
         <div className="plastic mt-10 flex flex-col gap-6 rounded-2xl p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8" data-testid="stats-empty">
@@ -67,7 +74,20 @@ export function Stats() {
         </div>
       ) : (
         <>
-          <section aria-label="At a glance" className="mt-10 grid gap-3 sm:grid-cols-2">
+          <h2 className="font-display mt-10 text-2xl font-bold">Your solves</h2>
+          <p className="mt-1 max-w-xl text-fg-muted">Random scrambles you solved yourself, without the guide or Solve for me.</p>
+          {histories.length === 0 && (
+            <p className="plastic mt-4 rounded-2xl p-5 text-fg-muted" data-testid="no-solves">
+              None yet. Press Scramble, bring the cube back on your own, and the time lands here. Five solves give your first average.
+            </p>
+          )}
+          {histories.map(({ name, summary: s }) => (
+            <SolveHistory key={name} name={name} summary={s} />
+          ))}
+
+          <h2 className="font-display mt-14 text-2xl font-bold">How you turn the cube</h2>
+          <p className="mt-1 max-w-xl text-fg-muted">Which way of turning is quickest for you, and which goes wrong least.</p>
+          <section aria-label="At a glance" className="mt-5 grid gap-3 sm:grid-cols-2">
             <MethodBars
               title="Turns a minute"
               better="more"
@@ -82,7 +102,7 @@ export function Stats() {
             />
           </section>
 
-          <h2 className="font-display mt-12 text-xl font-bold">The exact figures</h2>
+          <h3 className="font-display mt-10 text-lg font-bold">The exact figures</h3>
           {/* Phone: one block per method, each figure on its own line. */}
           <ul className="mt-4 space-y-3 sm:hidden" data-testid="stats-list">
             {used.map((m) => (

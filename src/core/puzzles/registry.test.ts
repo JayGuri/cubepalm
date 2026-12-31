@@ -12,6 +12,10 @@ describe('puzzle registry', () => {
     expect(isPuzzleAvailable('pyraminx')).toBe(false)
   })
 
+  it('isPuzzleAvailable rejects names every object inherits', () => {
+    for (const name of ['constructor', 'toString', '__proto__', '']) expect(isPuzzleAvailable(name)).toBe(false)
+  })
+
   it('the 3x3 loader produces a plugin with a matching id', async () => {
     const plugin = await PUZZLE_REGISTRY.cube3()
     expect(plugin.id).toBe('cube3')

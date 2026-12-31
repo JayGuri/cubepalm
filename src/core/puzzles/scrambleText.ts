@@ -17,6 +17,15 @@ export interface ParsedScramble {
   error: string | null
 }
 
+/**
+ * A scramble as it is written in a link: "R U2 F'" is "R_U2_F-", as other cubing
+ * sites write it. Spaces and apostrophes do not survive being pasted into a chat.
+ */
+export const scrambleToParam = (turns: string[]): string => turns.join('_').replaceAll("'", '-')
+
+/** Reads one back; anything that is not a scramble comes back as an error, like typed text. */
+export const scrambleFromParam = (param: string): ParsedScramble => parseScramble(param.replaceAll('_', ' ').replaceAll('-', "'"))
+
 const TURN = /^([RUFLDB])(2'|'2|2|')?$/
 
 export function parseScramble(text: string): ParsedScramble {

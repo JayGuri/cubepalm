@@ -44,10 +44,10 @@ export function MouseTips({ onClose, mirror }: { onClose: () => void; mirror: bo
         </li>
         <li className="max-sm:hidden">
           Or press <Kbd>R</Kbd> <Kbd>U</Kbd> <Kbd>F</Kbd> <Kbd>L</Kbd> <Kbd>D</Kbd> <Kbd>B</Kbd>, with <Kbd>Shift</Kbd> to turn
-          the other way.
+          the other way. <Kbd>M</Kbd> <Kbd>E</Kbd> <Kbd>S</Kbd> turn the middle layers.
         </li>
         <li className="max-sm:hidden">
-          <Kbd>Space</Kbd> locks the view.
+          <Kbd>Space</Kbd> locks the view; <Kbd>Backspace</Kbd> or <Kbd>Ctrl</Kbd> <Kbd>Z</Kbd> undoes a turn.
         </li>
       </ul>
       <p className="mt-3 border-t border-white/8 pt-3 max-sm:hidden">

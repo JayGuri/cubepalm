@@ -15,16 +15,23 @@ const KEY_TO_LETTER: Record<string, string> = {
   r: 'R',
   f: 'F',
   b: 'B',
+  m: 'M',
+  e: 'E',
+  s: 'S',
 }
 
 export interface KeyboardChord {
   key: string
   shiftKey: boolean
   altKey: boolean
+  /** Which physical key it was ("KeyR"), for when a modifier changes the letter. */
+  code?: string
 }
 
 export function moveFromKey(chord: KeyboardChord, snapAngleDeg: number): Move | null {
-  const letter = KEY_TO_LETTER[chord.key.toLowerCase()]
+  // On a Mac, Option+R types a symbol instead of the letter R; the physical key still says R.
+  const key = chord.altKey && !/^[a-z]$/i.test(chord.key) && chord.code?.startsWith('Key') ? chord.code.slice(3) : chord.key
+  const letter = KEY_TO_LETTER[key.toLowerCase()]
   if (!letter) return null
   const suffix = chord.altKey ? '2' : chord.shiftKey ? "'" : ''
   return { alg: new Alg(`${letter}${suffix}`), snapAngleDeg }

@@ -34,3 +34,19 @@ for (const size of SIZES) {
     expect(overlap).toBe(false)
   })
 }
+
+test('the header sits in the same place on every page, and inside the window', async ({ page }) => {
+  for (const width of [1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 800 })
+    const seen = new Set<string>()
+    for (const path of ['/', '/learn', '/how', '/settings', '/stats', '/record', '/no-such-page']) {
+      await page.goto(path)
+      const box = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!
+      const menu = (await page.getByRole('button', { name: 'Menu', exact: true }).boundingBox())!
+      expect(menu.x + menu.width, `${path} at ${width}`).toBeLessThanOrEqual(box.x + box.width + 1)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      seen.add(`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.width)}`)
+    }
+    expect([...seen], `at ${width} wide`).toHaveLength(1)
+  }
+})

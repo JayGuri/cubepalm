@@ -27,6 +27,8 @@ export interface PuzzleStore {
   markStart: () => void
   /** Back to the start of the attempt, dropping every move made since. */
   resetToStart: () => void
+  /** Puts the puzzle where these turns take a solved one, the first `startLength` of them being its start. */
+  restore: (moves: Move[], startLength: number) => void
   isSolved: () => boolean
 }
 
@@ -93,10 +95,14 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
   markStart: () => set({ startLength: get().moveHistory.length }),
 
   resetToStart: () => {
-    const { plugin, moveHistory, startLength } = get()
+    const { moveHistory, startLength } = get()
+    get().restore(moveHistory.slice(0, startLength), startLength)
+  },
+
+  restore: (moves, startLength) => {
+    const { plugin } = get()
     if (!plugin) return
-    const setup = moveHistory.slice(0, startLength)
-    set({ state: setup.reduce(plugin.applyMove, plugin.createInitialState()), moveHistory: setup })
+    set({ state: moves.reduce(plugin.applyMove, plugin.createInitialState()), moveHistory: moves, startLength })
   },
 
   isSolved: () => {

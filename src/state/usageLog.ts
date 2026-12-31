@@ -4,6 +4,8 @@
 // compare, in speed and in mistakes? Nothing here is sent anywhere. It can be
 // seen at /stats, downloaded as a file, and cleared.
 
+import type { PuzzleId } from '../core/puzzles/PuzzlePlugin'
+
 export type InputMethod = 'drag' | 'keys' | 'buttons' | 'hands'
 export const INPUT_METHODS: InputMethod[] = ['drag', 'keys', 'buttons', 'hands']
 export const METHOD_NAME: Record<InputMethod, string> = { drag: 'Dragging', keys: 'Keyboard', buttons: 'Turn buttons', hands: 'Hand signs' }
@@ -40,13 +42,25 @@ export interface SolveEvent {
   help: boolean
   /** A random scramble, not one the player chose. */
   ranked: boolean
+  /** Which puzzle; missing from solves logged before this was recorded. */
+  p?: PuzzleId
 }
 
 export type UsageEvent = TurnEvent | UndoEvent | SolveEvent
 
 const STORAGE_KEY = 'cubepalm.usage.v1'
-// About a megabyte at most; the oldest events are dropped first.
+// About a megabyte at most.
 const MAX_EVENTS = 8000
+
+/**
+ * Down to the most events kept. The oldest turns go first: a solve is one line for every
+ * eighty or so turns, and the solve history is built from it, so solves outlast them.
+ */
+export function trimUsage(events: UsageEvent[]): UsageEvent[] {
+  let extra = events.length - MAX_EVENTS
+  if (extra <= 0) return events
+  return events.filter((e) => e.k === 'solve' || extra-- <= 0).slice(-MAX_EVENTS)
+}
 
 const isMethod = (v: unknown): v is InputMethod => typeof v === 'string' && (INPUT_METHODS as string[]).includes(v)
 const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
@@ -62,10 +76,10 @@ export function sanitizeUsage(stored: unknown): UsageEvent[] {
     } else if (e.k === 'undo') {
       events.push({ k: 'undo', at: e.at })
     } else if (e.k === 'solve' && isTime(e.ms) && isTime(e.moves) && isMethod(e.m) && typeof e.help === 'boolean' && typeof e.ranked === 'boolean') {
-      events.push({ k: 'solve', at: e.at, ms: e.ms, moves: e.moves, m: e.m, help: e.help, ranked: e.ranked })
+      events.push({ k: 'solve', at: e.at, ms: e.ms, moves: e.moves, m: e.m, help: e.help, ranked: e.ranked, ...(e.p === 'cube3' || e.p === 'mirror' ? { p: e.p } : {}) })
     }
   }
-  return events.slice(-MAX_EVENTS)
+  return trimUsage(events)
 }
 
 export function loadUsage(): UsageEvent[] {
@@ -83,7 +97,7 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 export function recordUsage(event: UsageEvent): void {
   cache ??= loadUsage()
   cache.push(event)
-  if (cache.length > MAX_EVENTS) cache = cache.slice(-MAX_EVENTS)
+  cache = trimUsage(cache)
   clearTimeout(saveTimer)
   saveTimer = setTimeout(flushUsage, 1500)
 }

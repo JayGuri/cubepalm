@@ -60,9 +60,9 @@ const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl px-6
 function NotFound() {
   const { pathname } = useLocation()
   return (
-    <main className="min-h-dvh bg-ink px-4 py-8 text-fg sm:px-6 sm:py-12" data-testid="not-found">
+    <main className="min-h-dvh bg-ink px-4 pb-10 pt-6 text-fg sm:px-6 sm:pt-7" data-testid="not-found">
       <div className="mx-auto max-w-3xl">
-        <SiteNav size={40} />
+        <SiteNav />
         <div className="mt-14 flex flex-col gap-8 sm:mt-20 sm:flex-row sm:items-center sm:gap-12">
           <ScrambledFace />
           <div>

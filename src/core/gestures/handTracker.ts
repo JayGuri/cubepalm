@@ -59,7 +59,7 @@ function startWorkerTracker(): Promise<HandTracker> {
         delegate: message.delegate,
         async detect(video, timestampMs) {
           // One frame in flight at a time: a slow device drops frames instead of queueing them.
-          if (died) throw new Error('Hand tracking stopped unexpectedly. Switch to Mouse and back to Hands to restart it.')
+          if (died) throw new Error('Hand tracking stopped unexpectedly.')
           if (waiting) return null
           const bitmap = await createImageBitmap(video)
           return new Promise<LandmarkFrame | null>((done) => {
