@@ -320,7 +320,7 @@ There is no server and no account. Everything that persists is in the browser's 
 | `cubepalm.recentScrambles.v1` | JSON array of scramble strings, newest first, at most `RECENT_LIMIT = 200` | [kociemba.ts] | Must be an array; non-string entries are dropped. Otherwise an empty list. |
 
 | `cubepalm.attempt.v1` | JSON object keyed by puzzle id, each value the turns made, how many are the scramble, and how the attempt stood (`SavedAttempt`) | [attempt.ts] | `sanitizeAttempt` checks every field and every turn; if anything is wrong the attempt is dropped whole. |
-| `cubepalm.usage.v1` | JSON array of turn, undo and solve events, each with the input method that made it | [usageLog.ts] | Validated event by event; capped at 8,000. Written in batches and when the page is hidden. |
+| `cubepalm.usage.v1` | JSON array of turn, undo and solve events, each with the input method that made it | [usageLog.ts] | Validated event by event; capped at 8,000, the oldest turns going first so that solves are kept. Written in batches and when the page is hidden. |
 
 Every read and write is inside `try`/`catch`. If storage is blocked or full the application runs with defaults and does not remember changes. The Settings screen's Clear button resets the academy store and removes the best results and the saved attempts ([Settings.tsx]).
 
