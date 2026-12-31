@@ -2,9 +2,14 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import vercel from './vercel.json' with { type: 'json' }
+
+// `vite preview` sends the headers the live site does, so what they block shows up before a deploy.
+const everyPage = vercel.headers.find((h) => h.source === '/(.*)')!.headers
 
 // https://vite.dev/config/
 export default defineConfig({
+  preview: { headers: Object.fromEntries(everyPage.map((h) => [h.key, h.value])) },
   plugins: [
     react(),
     tailwindcss(),

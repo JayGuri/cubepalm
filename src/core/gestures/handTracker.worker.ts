@@ -17,9 +17,12 @@ export type TrackerResponse =
 // MediaPipe loads its runtime with a dynamic import of a file we serve from
 // /mediapipe/wasm, and looks for `self.import` to do it with. The dev server
 // rewrites every import() it can see and refuses to serve files in public/ as
-// modules, so this one is built where it cannot see it. In a production build
-// it is simply the browser's own import().
-const nativeImport = new Function('url', 'return import(url)') as (url: string) => Promise<unknown>
+// modules, so there it is built where Vite cannot see it. The live site forbids
+// code made from text (see the headers in vercel.json), and a production build
+// leaves import() alone, so there it is the plain one.
+const nativeImport: (url: string) => Promise<unknown> = import.meta.env.DEV
+  ? (new Function('url', 'return import(url)') as (url: string) => Promise<unknown>)
+  : (url) => import(/* @vite-ignore */ url)
 ;(self as unknown as { import: typeof nativeImport }).import = nativeImport
 
 const service = new HandLandmarkerService()
