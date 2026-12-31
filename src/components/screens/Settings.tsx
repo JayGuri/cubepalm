@@ -116,7 +116,7 @@ export function Settings() {
         </Section>
 
         <Section title="Your data">
-          <Row label="Your numbers" description="How fast and how accurately you turn the cube with each input method. Kept on this device.">
+          <Row label="Your numbers" description="Your solve times and averages, and how fast and accurately you turn the cube each way. Kept on this device.">
             <Link to="/stats" data-testid="open-stats" className="pg-btn">
               Open
             </Link>

@@ -4,6 +4,8 @@
 // compare, in speed and in mistakes? Nothing here is sent anywhere. It can be
 // seen at /stats, downloaded as a file, and cleared.
 
+import type { PuzzleId } from '../core/puzzles/PuzzlePlugin'
+
 export type InputMethod = 'drag' | 'keys' | 'buttons' | 'hands'
 export const INPUT_METHODS: InputMethod[] = ['drag', 'keys', 'buttons', 'hands']
 export const METHOD_NAME: Record<InputMethod, string> = { drag: 'Dragging', keys: 'Keyboard', buttons: 'Turn buttons', hands: 'Hand signs' }
@@ -40,6 +42,8 @@ export interface SolveEvent {
   help: boolean
   /** A random scramble, not one the player chose. */
   ranked: boolean
+  /** Which puzzle; missing from solves logged before this was recorded. */
+  p?: PuzzleId
 }
 
 export type UsageEvent = TurnEvent | UndoEvent | SolveEvent
@@ -62,7 +66,7 @@ export function sanitizeUsage(stored: unknown): UsageEvent[] {
     } else if (e.k === 'undo') {
       events.push({ k: 'undo', at: e.at })
     } else if (e.k === 'solve' && isTime(e.ms) && isTime(e.moves) && isMethod(e.m) && typeof e.help === 'boolean' && typeof e.ranked === 'boolean') {
-      events.push({ k: 'solve', at: e.at, ms: e.ms, moves: e.moves, m: e.m, help: e.help, ranked: e.ranked })
+      events.push({ k: 'solve', at: e.at, ms: e.ms, moves: e.moves, m: e.m, help: e.help, ranked: e.ranked, ...(e.p === 'cube3' || e.p === 'mirror' ? { p: e.p } : {}) })
     }
   }
   return events.slice(-MAX_EVENTS)

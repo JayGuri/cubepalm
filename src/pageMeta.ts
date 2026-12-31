@@ -63,7 +63,7 @@ export function pageMeta(pathname: string): PageMeta {
     }
   }
   if (path === '/stats') {
-    return { title: 'How you turn the cube | CubePalm', description: 'Your own numbers, kept on your device: how fast and how accurately you turn the cube with each input method.', canonical: at('/stats') }
+    return { title: 'Your solves and averages | CubePalm', description: 'Your own numbers, kept on your device: solve times with averages of 5 and 12, and how fast and accurately you turn the cube with each input method.', canonical: at('/stats') }
   }
   if (path === '/record') {
     return { title: 'Record your hand signs | CubePalm', description: 'Record the landmarks of your hands making each sign, to help measure how well CubePalm reads them. No pictures are kept and nothing is sent.', canonical: at('/record') }

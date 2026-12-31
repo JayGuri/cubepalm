@@ -102,3 +102,30 @@ test('a link with a broken scramble says so and leaves the cube alone', async ({
   await expect(page.getByText('The scramble in that link could not be read.')).toBeVisible()
   await expect(page.getByTestId('solved-status')).toHaveText('Solved')
 })
+
+test('a random scramble solved by hand sets a best time and lands on the stats page', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.goto('/play/cube3')
+  await ready(page)
+  await page.getByRole('button', { name: 'Scramble', exact: true }).click()
+  const length = page.getByTestId('scramble-length')
+  await expect(length).toBeVisible({ timeout: 60_000 })
+  // The deal is over once the cube can be scrambled again.
+  await expect(page.getByRole('button', { name: 'Scramble', exact: true })).toBeEnabled({ timeout: 60_000 })
+  const scramble = (await length.getAttribute('title'))!.split('\n')[0].split(' ')
+  for (const move of scramble.reverse()) {
+    const key = move[0].toLowerCase()
+    await page.keyboard.press(move.includes('2') ? `Alt+${key}` : move.endsWith("'") ? key : `Shift+${key.toUpperCase()}`)
+  }
+  await expect(page.getByTestId('solved-status')).toHaveText('Solved', { timeout: 60_000 })
+  await expect(page.getByTestId('solve-summary')).toHaveText('New best')
+
+  await page.goto('/stats')
+  const history = page.getByTestId('solve-history')
+  await expect(history).toHaveCount(1)
+  await expect(history.getByTestId('solve-table').locator('tbody tr')).toHaveCount(1)
+  await expect(history).toContainText('Keyboard')
+  // One solve: no average yet, and no chart of a single dot.
+  await expect(history).toContainText('not enough yet')
+  await expect(page.getByTestId('solve-chart')).toHaveCount(0)
+})
