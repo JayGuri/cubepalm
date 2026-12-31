@@ -74,6 +74,10 @@ export function useMoveQueue() {
     return drainQueue()
   }
 
+  // Take back the last turn still waiting to be made, if there is one. Undo asks
+  // here first: with turns queued, the last one made is not yet on the cube.
+  const dropLastQueued = () => queueRef.current.pop()
+
   // Drop every turn still waiting, and the one being drawn. Anything that
   // replaces the cube (Reset, Scramble, a lesson position, leaving the screen)
   // calls this first, so no turn from before can land on the cube after.
@@ -90,5 +94,5 @@ export function useMoveQueue() {
     setBusy(on)
   }
 
-  return { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef, handleAnimationComplete, drainQueue, enqueueMoves, flushQueue }
+  return { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef, handleAnimationComplete, drainQueue, enqueueMoves, dropLastQueued, flushQueue }
 }

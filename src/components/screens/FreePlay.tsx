@@ -189,7 +189,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   }, [signsActive])
 
   // Every turn -- drag, gesture, key, scramble, solve -- waits in this one queue.
-  const { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef: queueGenRef, handleAnimationComplete, drainQueue, enqueueMoves, flushQueue } = useMoveQueue()
+  const { animatingMove, busy, busyRef, setBusy: setBusyBoth, generationRef: queueGenRef, handleAnimationComplete, drainQueue, enqueueMoves, dropLastQueued, flushQueue } = useMoveQueue()
   const [queueError, setQueueError] = useState<string | null>(null)
 
   // --- Counters ------------------------------------------------------------
@@ -629,19 +629,24 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const [scrambleDialogOpen, setScrambleDialogOpen] = useState(false)
 
   const handleUndo = () => {
+    if (busyRef.current) return
     closeSolution()
     setLessonNote(null)
-    const last = usePuzzleStore.getState().moveHistory.at(-1)
-    undo()
-    if (last) {
-      recordUsage({ k: 'undo', at: Date.now() })
-      uncountMove(last)
-      checkFinish()
+    // A turn still waiting to animate is newer than anything on the cube.
+    let last = dropLastQueued()
+    if (!last) {
+      const now = usePuzzleStore.getState()
+      if (now.moveHistory.length <= now.startLength) return
+      last = now.moveHistory.at(-1)!
+      undo()
     }
+    recordUsage({ k: 'undo', at: Date.now() })
+    uncountMove(last)
+    checkFinish()
     if (lesson && teachRef.current) void beginTeach()
     const g = guideRef.current
     if (!g) forgetSearch()
-    if (!g || lesson || !last) return
+    if (!g || lesson) return
     const taken = last.alg.toString()
     if (g.index > 0 && g.steps[g.index - 1] === taken) {
       // Undid the step just taken: show it again.
@@ -653,6 +658,9 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
       void startGuide()
     }
   }
+
+  const handleUndoRef = useRef(handleUndo)
+  handleUndoRef.current = handleUndo
 
   const handleSolve = async () => {
     if (!plugin || !state) return
@@ -694,22 +702,27 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   useEffect(() => {
     if (status !== 'ready' || !plugin) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey) return
       // Typing in a field (the scramble box, say) is typing, not turning the cube.
       if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return
-      if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+      if (((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') || e.key === 'Backspace') {
         e.preventDefault()
-        setCameraLocked((v) => !v)
+        handleUndoRef.current()
         return
       }
-      const move = moveFromKey({ key: e.key, shiftKey: e.shiftKey, altKey: e.altKey }, plugin.snapAngleDeg)
+      if (e.metaKey || e.ctrlKey) return
+      if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        if (!e.repeat) setCameraLocked((v) => !v)
+        return
+      }
+      const move = moveFromKey(e, plugin.snapAngleDeg)
       if (!move) return
       e.preventDefault()
-      userMove(move, 'keys')
+      // One press, one turn: a key held down repeats itself about thirty times a second.
+      if (!e.repeat) userMoveRef.current(move, 'keys')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, plugin])
 
   // The guide strip or the solution player is up.
@@ -804,7 +817,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
             {!lesson && inputMode === 'mouse' && !tips.open && !panelOpen && <TipsButton onClick={tips.show} />}
 
             {inputMode === 'hands' && (
-              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} error={gestures.error} signs={heldSigns.map((h) => h.notation)} />
+              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} error={gestures.error} onRetry={gestures.retry} signs={heldSigns.map((h) => h.notation)} />
             )}
 
             {/* In Hands mode the top-left corner holds the instructions: the sign key, or the guide when it is up. */}

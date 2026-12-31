@@ -9,7 +9,8 @@ export const PUZZLE_REGISTRY: Record<PuzzleId, () => Promise<PuzzlePlugin>> = {
 }
 
 export function isPuzzleAvailable(id: string): id is PuzzleId {
-  return id in PUZZLE_REGISTRY
+  // Not `in`: that also finds what every object inherits, such as "constructor".
+  return Object.hasOwn(PUZZLE_REGISTRY, id)
 }
 
 export const AVAILABLE_PUZZLE_IDS: PuzzleId[] = Object.keys(PUZZLE_REGISTRY) as PuzzleId[]

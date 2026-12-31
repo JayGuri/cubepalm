@@ -56,7 +56,13 @@ export interface UseHandGesturesResult {
   tracker: string | null
   error: string | null
   ready: boolean
+  /** Start again from nothing, after an error. */
+  retry: () => void
 }
+
+// How many frames in a row may fail before tracking is given up on: about a
+// second. One frame the browser could not copy is not a reason to stop.
+const MAX_FAILED_FRAMES = 25
 
 /** What a camera failure means to a person, not to a browser. */
 function friendlyCameraError(e: unknown): string {
@@ -83,6 +89,13 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
   const [tracker, setTracker] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  // Running, and then not: nobody should go on waiting for frames that will not come.
+  const stop = (reason: string) => {
+    setError(reason)
+    setReady(false)
+  }
 
   useEffect(() => {
     if (!enabled) return
@@ -105,6 +118,10 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
         trackerRef.current = service
         setTracker(`${service.where}/${service.delegate}`)
         streamRef.current = camera
+        // Unplugged, or taken away by the system: the picture would simply freeze.
+        camera.getVideoTracks()[0]?.addEventListener('ended', () => {
+          if (!cancelled) stop('The camera was disconnected. Check it is plugged in and allowed, then try again.')
+        })
         if (videoRef.current) {
           videoRef.current.srcObject = camera
           await videoRef.current.play()
@@ -132,7 +149,7 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
       trackerRef.current = null
       gestureStateRef.current = createInitialGestureState()
     }
-  }, [enabled])
+  }, [enabled, attempt])
 
   // Everything downstream of detection, shared by the camera loop and the
   // dev-only injection seam below.
@@ -165,6 +182,7 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
     let busy = false
     // How long a detection has been taking, smoothed.
     let costMs = 0
+    let failures = 0
 
     const loop = () => {
       if (!alive) return
@@ -183,13 +201,16 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
       tracker
         .detect(video, now)
         .then((f) => {
+          failures = 0
           costMs = costMs === 0 ? performance.now() - now : costMs * 0.8 + (performance.now() - now) * 0.2
           if (alive && f) processFrameRef.current(f)
         })
         .catch((e) => {
+          if (!alive || ++failures < MAX_FAILED_FRAMES) return
           // The tracker itself has gone (not one bad frame): stop asking and say so.
-          if (alive) setError((e as Error).message)
-          trackerRef.current = null
+          stop((e as Error).message)
+          tracker.dispose()
+          if (trackerRef.current === tracker) trackerRef.current = null
         })
         .finally(() => {
           busy = false
@@ -200,8 +221,8 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
       alive = false
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
-  }, [enabled, thresholds, targetFps])
+  }, [enabled, attempt, thresholds, targetFps])
 
-  return { videoRef, feed, tracker, error, ready }
+  return { videoRef, feed, tracker, error, ready, retry: () => setAttempt((n) => n + 1) }
 }
 

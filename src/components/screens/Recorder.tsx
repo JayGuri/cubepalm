@@ -239,9 +239,11 @@ export function Recorder() {
 
           {gestures.error && (
             <div className="plastic mt-4 rounded-2xl border-2 border-sticker-red/50 p-4 sm:p-5" role="alert" data-testid="record-camera-error">
-              <p className="font-bold text-[#FF8A9A]">The camera could not start</p>
+              <p className="font-bold text-[#FF8A9A]">The camera is not running</p>
               <p className="mt-1 text-sm">{gestures.error}</p>
-              <p className="mt-2 text-sm text-fg-muted">Once the camera is allowed and free, go back and press start again.</p>
+              <button type="button" className="pg-btn mt-3" onClick={gestures.retry}>
+                Try again
+              </button>
               <button type="button" className="pg-btn mt-4" onClick={() => setStarted(false)}>
                 Go back
               </button>

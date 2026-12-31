@@ -58,7 +58,7 @@ export function pageMeta(pathname: string): PageMeta {
     return {
       title: 'Online Mirror Cube simulator: solve it by shape | CubePalm',
       description:
-        'A silver Mirror Cube in your browser: one colour, blocks of uneven sizes, solved when the shape is a clean cube again. Turn it with the mouse, keyboard or hand gestures.',
+        'A Mirror Cube in your browser: one colour, blocks of uneven sizes, solved when the shape is a clean cube again. Turn it with the mouse, keyboard or hand gestures.',
       canonical: at(path),
     }
   }
