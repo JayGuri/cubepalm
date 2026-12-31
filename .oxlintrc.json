@@ -3,6 +3,11 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
+    // These three describe what the React Compiler can optimise. The app does not use it, and keeps
+    // the latest props in refs on purpose, so that camera frames and key presses never re-render.
+    "react/refs": "off",
+    "react/immutability": "off",
+    "react/set-state-in-effect": "off",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
   }
 }

@@ -17,9 +17,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
+      # Fails on a known vulnerability rated high or critical, in the app or its tools.
+      - run: npm audit --audit-level=high
       # Type-check and production build, lint, then the unit tests.
       - run: npm run build
       - run: npm run lint
