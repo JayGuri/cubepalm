@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useAcademyStore } from '../../state/academyStore'
+import { clearAttempts } from '../../state/attempt'
 import { useSettingsStore, type SignReading, type TurnSpeed } from '../../state/settingsStore'
 import { PageFrame } from '../pages/PageFrame'
 import { FaceMark } from '../pages/faces'
@@ -121,14 +122,15 @@ export function Settings() {
             </Link>
           </Row>
 
-          <Row label="Saved on this device" description="Your finished lessons and best solve times. Nothing is stored anywhere else.">
+          <Row label="Saved on this device" description="Your finished lessons, best solve times and any solve in progress. Nothing is stored anywhere else.">
             <button
               type="button"
               data-testid="clear-saved"
               className="pg-btn pg-btn-danger"
               onClick={() => {
-                if (!window.confirm('Clear your finished lessons and best times on this device? This cannot be undone.')) return
+                if (!window.confirm('Clear your finished lessons, best times and any solve in progress on this device? This cannot be undone.')) return
                 resetAcademy()
+                clearAttempts()
                 try {
                   localStorage.removeItem('cubepalm.best.v1')
                 } catch {

@@ -1,6 +1,6 @@
 import { Alg } from 'cubing/alg'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { GuidePanel, HandsKey, SignsHud } from '../HandsGuide'
 import { LessonPanel } from '../LessonPanel'
 import { PuzzleCanvas } from '../PuzzleCanvas'
@@ -23,6 +23,7 @@ import { stageDone, stageProgress } from '../../core/academy/stages'
 import { practicePosition } from '../../core/academy/teach/practice'
 import { teachSolve, type TeachStep } from '../../core/academy/teach/teach'
 import { movesFromAlg } from '../../core/puzzles/cube3/logic'
+import { scrambleFromParam } from '../../core/puzzles/scrambleText'
 import { createFistLockState, fistLockProgress, stepFistLock } from '../../core/gestures/fistLock'
 import { DEFAULT_THRESHOLDS } from '../../core/gestures/GestureRecognizer'
 import { moveFromKey } from '../../core/gestures/KeyboardAdapter'
@@ -39,6 +40,7 @@ import { createGestureFeed, useHandGestures } from '../../core/gestures/useHandG
 import type { GestureEvent } from '../../core/gestures/GestureRecognizer'
 import type { LandmarkFrame } from '../../core/gestures/landmarks'
 import type { Move, PuzzleId } from '../../core/puzzles/PuzzlePlugin'
+import { loadAttempt, saveAttempt } from '../../state/attempt'
 import { usePuzzleStore } from '../../state/puzzleStore'
 import { getSolverError, getSolverStatus, quarterTurns, retrySolver, subscribeSolverStatus } from '../../core/solvers/kociemba'
 import { useAcademyStore } from '../../state/academyStore'
@@ -77,6 +79,7 @@ const FLIP_COLORS: Record<string, string> = {
 
 export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const { puzzleId: routePuzzleId = 'cube3' } = useParams<{ puzzleId: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
   const lesson = lessonId ? lessonById(lessonId) : undefined
   const puzzleId = lesson ? 'cube3' : routePuzzleId
   const { plugin, state, moveHistory, status, error } = usePuzzleStore()
@@ -100,8 +103,21 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const [cameraLocked, setCameraLocked] = useState(false)
   const toggleCameraLock = () => setCameraLocked((v) => !v)
 
+  // Set once the cube on screen is the one this screen asked for, with any saved attempt back on it.
+  const [settled, setSettled] = useState(false)
+  // Read before anything here can write over it.
+  const [saved] = useState(() => (lessonId ? null : loadAttempt(puzzleId as PuzzleId)))
+  const resumeRef = useRef(() => {})
   useEffect(() => {
-    void load(puzzleId as PuzzleId)
+    let current = true
+    void load(puzzleId as PuzzleId).then(() => {
+      if (!current || usePuzzleStore.getState().status !== 'ready') return
+      resumeRef.current()
+      setSettled(true)
+    })
+    return () => {
+      current = false
+    }
   }, [load, puzzleId])
 
   // Mouse and keyboard must keep working while the camera is active (spec 8.6),
@@ -193,7 +209,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   const [queueError, setQueueError] = useState<string | null>(null)
 
   // --- Counters ------------------------------------------------------------
-  const { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, countMove, uncountMove, markAssisted, checkFinish } =
+  const { scrambleLength, scrambleText, ranked, moveCount, assisted, timer, best, newBest, elapsed, startSession, resumeSession, countMove, uncountMove, markAssisted, checkFinish } =
     useSolveSession(puzzleId)
 
   // --- Solution playback ----------------------------------------------------
@@ -609,6 +625,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
   // like any other, except that it cannot set a best time. An empty scramble is
   // a solved cube.
   const applyCustomScramble = (notation: string[]) => {
+    const plugin = usePuzzleStore.getState().plugin
     if (!plugin) return
     stopGuide()
     closeSolution()
@@ -627,6 +644,56 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
     beginSearch()
   }
   const [scrambleDialogOpen, setScrambleDialogOpen] = useState(false)
+
+  // --- An attempt survives a refresh -------------------------------------------
+  resumeRef.current = () => {
+    // A link with a scramble in it wins over what was here. It is used once: taken out of the
+    // address, so that a refresh carries on with the attempt instead of starting it over.
+    const linked = lesson ? null : searchParams.get('scramble')
+    if (linked !== null) {
+      setSearchParams({}, { replace: true })
+      const { turns, error: problem } = scrambleFromParam(linked)
+      if (!problem && turns.length > 0) return applyCustomScramble(turns)
+      setQueueError(`The scramble in that link could not be read. ${problem ?? ''}`.trim())
+    }
+    if (!saved) return
+    const moves = saved.moves.map((n) => ({ alg: new Alg(n), snapAngleDeg: 90 }))
+    usePuzzleStore.getState().restore(moves, saved.startLength)
+    resumeSession(saved, moves.slice(saved.startLength))
+    beginSearch()
+  }
+  // Kept up to date with every turn, and with the clock when the page is left. Nothing is kept
+  // of a solved attempt, an untouched cube, or a scramble still being dealt.
+  const saveNow = () => {
+    if (lesson || !settled) return
+    const now = usePuzzleStore.getState()
+    const worthKeeping = !busyRef.current && now.moveHistory.length > 0 && timer.end === null
+    saveAttempt(
+      puzzleId as PuzzleId,
+      worthKeeping
+        ? {
+            moves: now.moveHistory.map((m) => m.alg.toString()),
+            startLength: now.startLength,
+            scrambleLength,
+            scrambleText,
+            ranked,
+            assisted,
+            elapsedMs: timer.start === null ? null : Date.now() - timer.start,
+          }
+        : null,
+    )
+  }
+  const saveNowRef = useRef(saveNow)
+  saveNowRef.current = saveNow
+  useEffect(() => saveNowRef.current(), [settled, moveHistory, startLength, busy, scrambleText, assisted, timer])
+  useEffect(() => {
+    const onLeave = () => saveNowRef.current()
+    window.addEventListener('pagehide', onLeave)
+    return () => {
+      window.removeEventListener('pagehide', onLeave)
+      onLeave()
+    }
+  }, [])
 
   const handleUndo = () => {
     if (busyRef.current) return

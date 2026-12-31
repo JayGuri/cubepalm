@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_SCRAMBLE_TURNS, parseScramble } from './scrambleText'
+import { MAX_SCRAMBLE_TURNS, parseScramble, scrambleFromParam, scrambleToParam } from './scrambleText'
 
 describe('reading a typed scramble', () => {
   it('reads face turns, reversed turns and half turns', () => {
@@ -38,5 +38,19 @@ F'   L `).turns).toEqual(['R', 'U2', "F'", 'L'])
     const long = Array(MAX_SCRAMBLE_TURNS + 1).fill('R').join(' ')
     expect(parseScramble(long).error).toContain(String(MAX_SCRAMBLE_TURNS))
     expect(parseScramble(Array(MAX_SCRAMBLE_TURNS).fill('R').join(' ')).error).toBeNull()
+  })
+})
+
+describe('a scramble in a link', () => {
+  it('goes into an address and comes back the same', () => {
+    const turns = ['R', "U'", 'F2', 'L', "D'", 'B2']
+    const param = scrambleToParam(turns)
+    expect(param).toBe('R_U-_F2_L_D-_B2')
+    expect(encodeURIComponent(param)).toBe(param)
+    expect(scrambleFromParam(param)).toEqual({ turns, error: null })
+  })
+
+  it('says what is wrong with one that is not a scramble', () => {
+    expect(scrambleFromParam('R_<script>').error).toContain('is not a turn')
   })
 })

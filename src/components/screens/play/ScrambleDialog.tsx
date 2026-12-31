@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MoveChip, TurnGlyph } from '../../cube/MoveChip'
 import { LAYER_NAME } from '../../../core/notation'
-import { parseScramble, SCRAMBLE_FACES } from '../../../core/puzzles/scrambleText'
+import { parseScramble, SCRAMBLE_FACES, scrambleToParam } from '../../../core/puzzles/scrambleText'
 import { BUTTON, CLOSE, KEY_SURFACE, PRIMARY } from './buttonStyles'
 
 const KINDS = [
@@ -36,6 +36,8 @@ export function ScrambleDialog({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState(initial)
+  // The link just copied, or the link to copy by hand where the browser would not do it.
+  const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null)
   const { turns, error } = parseScramble(text)
   // Counted the way the play screen counts the scramble: a half turn is two.
   const quarters = turns.reduce((n, t) => n + (t.includes('2') ? 2 : 1), 0)
@@ -50,6 +52,14 @@ export function ScrambleDialog({
     // first button, where showModal put it) until the box is tapped.
     if (matchMedia('(pointer: fine)').matches) inputRef.current?.select()
   }, [])
+
+  const copyLink = async () => {
+    const url = `${location.origin}${location.pathname}?scramble=${scrambleToParam(turns)}`
+    const copied = await (navigator.clipboard?.writeText(url).then(() => true, () => false) ?? false)
+    setLink({ url, copied })
+  }
+  // Editing the scramble makes the link an old one.
+  useEffect(() => setLink(null), [text])
 
   const add = (turn: string) => setText((t) => (t.trim() ? `${t.trim()} ${turn}` : turn))
   const removeLast = () => setText((t) => t.trim().split(/\s+/).slice(0, -1).join(' '))
@@ -176,7 +186,13 @@ export function ScrambleDialog({
             >
               Fill with a random one
             </button>
+            <button type="button" className={BUTTON} data-testid="scramble-link" onClick={() => void copyLink()} disabled={Boolean(error) || turns.length === 0}>
+              Copy a link to it
+            </button>
           </div>
+          <p role="status" data-testid="scramble-link-status" className="mt-2 text-sm wrap-anywhere text-fg-faint empty:hidden">
+            {link && (link.copied ? 'Link copied. Whoever opens it gets this same scramble.' : `Copy this link: ${link.url}`)}
+          </p>
 
           <p className="mt-5 text-xs text-fg-faint">A scramble you choose is practice: it does not count toward your best time.</p>
         </div>
