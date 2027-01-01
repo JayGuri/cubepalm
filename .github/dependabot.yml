@@ -14,3 +14,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    # Together: CodeQL's two steps only work at the same version.
+    groups:
+      actions:
+        patterns: ['*']

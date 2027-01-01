@@ -45,7 +45,10 @@ jobs:
           - { browser: chromium, shard: 1/2 }
           - { browser: chromium, shard: 2/2 }
           - { browser: webkit, shard: 1/1 }
-          - { browser: firefox, shard: 1/1 }
+          # Firefox draws the cube slowest without a graphics card.
+          - { browser: firefox, shard: 1/3 }
+          - { browser: firefox, shard: 2/3 }
+          - { browser: firefox, shard: 3/3 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { persist-credentials: false }
@@ -53,7 +56,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --reporter=dot,github --global-timeout=1500000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
