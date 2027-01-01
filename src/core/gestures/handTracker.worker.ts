@@ -26,6 +26,13 @@ const nativeImport: (url: string) => Promise<unknown> = import.meta.env.DEV
   : (url) => import(/* @vite-ignore */ url)
 ;(self as unknown as { import: typeof nativeImport }).import = nativeImport
 
+// MediaPipe needs WebGL, and some browsers (WebKit on Linux, for one) have none inside a worker. Asked
+// before the download: found out after it, the main thread would have to fetch all 11 MB again.
+const hasWebGL = () => {
+  const canvas = new OffscreenCanvas(1, 1)
+  return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'))
+}
+
 const service = new HandLandmarkerService()
 const reply = (message: TrackerResponse) => self.postMessage(message)
 
@@ -33,6 +40,7 @@ self.onmessage = async (e: MessageEvent<TrackerRequest>) => {
   const request = e.data
   if (request.type === 'init') {
     try {
+      if (!hasWebGL()) throw new Error('no WebGL in a worker here')
       await service.init(true, (fraction) => reply({ type: 'progress', fraction }))
       reply({ type: 'ready', delegate: service.delegate ?? 'CPU' })
     } catch (err) {
