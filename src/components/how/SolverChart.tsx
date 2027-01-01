@@ -112,8 +112,8 @@ export function SolverChart() {
       setPhase('done')
       setProven(r.proven)
       setElapsed(r.t)
-    } else if (r.type === 'proved') setNearSolved({ turns: scramble.split(' ').length, cost: r.cost, ms: r.ms, proven: r.cost === r.noneBelow })
-  }, [scramble])
+    } else if (r.type === 'proved') setNearSolved({ turns: r.scramble.split(' ').length, cost: r.cost, ms: r.ms, proven: r.cost === r.noneBelow })
+  }, [])
 
   const send = useHowWorker(near, onMessage)
 

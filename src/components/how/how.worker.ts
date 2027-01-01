@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { createRefineJob, initProofTables, initTwoPhase, pathToText, randomCubie, randomScramble, solveDetailed } from '../../core/solvers/twoPhase'
+import { createRefineJob, initProofTables, initTwoPhase, pathToText, randomCubie, randomScramble, solveDetailed, randomBelow } from '../../core/solvers/twoPhase'
 
 // The How it works page's own background thread. It runs the app's solver and
 // scrambler (src/core/solvers/twoPhase.ts) exactly as shipped, and reports what
@@ -63,15 +63,14 @@ async function search(id: number, budgetMs: number) {
 }
 
 const FACES = 'URFDLB'
-const below = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n // a picture, not a fairness claim
 
 // k random face turns from solved, never the same face twice running (as in docs/research/solver.md).
 function nearSolved(turns: number): string {
   const out: string[] = []
   while (out.length < turns) {
-    const face = FACES[below(6)]
+    const face = FACES[randomBelow(6)]
     if (out.length && out[out.length - 1][0] === face) continue
-    out.push(face + ['', "'", '2'][below(3)])
+    out.push(face + ['', "'", '2'][randomBelow(3)])
   }
   return out.join(' ')
 }

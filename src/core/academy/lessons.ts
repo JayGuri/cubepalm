@@ -45,7 +45,7 @@ const repeat = (alg: string, times: number) => Array(times).fill(alg).join(' ')
 export function invertMoves(alg: string): string {
   return (alg.match(/[URFDLBMES]2?'?/g) ?? [])
     .reverse()
-    .map((m) => (m.includes('2') ? m.replace("'", '') : m.endsWith("'") ? m.slice(0, -1) : `${m}'`))
+    .map((m) => (m.includes('2') ? m.replaceAll("'", '') : m.endsWith("'") ? m.slice(0, -1) : `${m}'`))
     .join(' ')
 }
 

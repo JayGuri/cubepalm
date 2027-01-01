@@ -871,7 +871,7 @@ export const costOfPath = costOf
 
 // ---- Random scrambles ------------------------------------------------------
 /** A uniformly random integer in [0, n), from the browser's cryptographic generator. */
-function randomBelow(n: number): number {
+export function randomBelow(n: number): number {
   const buffer = new Uint32Array(1)
   const limit = Math.floor(2 ** 32 / n) * n // reject the uneven tail so every value is equally likely
   do crypto.getRandomValues(buffer)

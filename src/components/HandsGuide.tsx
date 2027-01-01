@@ -18,7 +18,7 @@ function poseWords(layer: SignLayer): string {
 }
 
 /** "R'" as a cube's notation is printed: with a real prime. */
-const printed = (move: string) => move.replace("'", '’')
+const printed = (move: string) => move.replaceAll("'", '’')
 
 type HandName = 'Left' | 'Right'
 

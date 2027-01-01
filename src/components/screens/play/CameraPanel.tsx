@@ -78,7 +78,7 @@ export function CameraPanel({
                   <span key={s}>
                     {i > 0 && ' + '}
                     <b className="font-display font-bold" style={{ color: HAND_COLOR[s.endsWith("'") ? 'Left' : 'Right'] }}>
-                      {s.replace("'", '’')}
+                      {s.replaceAll("'", '’')}
                     </b>
                   </span>
                 ))
