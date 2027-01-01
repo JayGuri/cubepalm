@@ -14,6 +14,7 @@ Written for people who use or work on CubePalm. The commit history has the detai
 **Fixed**
 
 - On a slow connection, Hands gave up after 45 seconds and started its download again. It now waits for as long as the files keep arriving.
+- In browsers that cannot draw in the background, Hands downloaded its 11 MB twice. It now downloads once.
 - The guide and the solution player no longer cover the cube on a small screen.
 - Tips on a tablet no longer cover the cube, or explain keys it does not have.
 - A solve is no longer missing from Stats if you leave the page the moment you finish it, or play in two tabs.
