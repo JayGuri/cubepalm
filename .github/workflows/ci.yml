@@ -5,33 +5,58 @@ on:
     branches: [main]
   pull_request:
 
+# Nothing here needs to write to the repository.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Every action is pinned to an exact commit, so a moved tag cannot swap in other code. Dependabot moves the pins.
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       # Fails on a known vulnerability rated high or critical, in the app or its tools.
       - run: npm audit --audit-level=high
-      # Type-check and production build, lint, then the unit tests.
+      - run: npm run check:secrets
+      # Type-check and production build, its size, lint, then the unit tests.
       - run: npm run build
+      - run: npm run check:size
       - run: npm run lint
       - run: npm test
-      # The browser tests drive the real app (dev server, software WebGL).
-      - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
-      - uses: actions/upload-artifact@v4
+
+  # The browser tests drive the real app (dev server, software WebGL). One worker each, so they are split
+  # across machines instead: everything in Chromium, and playing the game in Safari's engine and Firefox.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, shard: 1/2 }
+          - { browser: chromium, shard: 2/2 }
+          - { browser: webkit, shard: 1/1 }
+          - { browser: firefox, shard: 1/1 }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.browser }}-${{ strategy.job-index }}
           path: test-results/
           retention-days: 7
