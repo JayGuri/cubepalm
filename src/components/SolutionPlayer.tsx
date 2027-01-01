@@ -46,7 +46,7 @@ export function SolutionPlayer({ status, moves, index, playing, speed, steps, op
     // Its own container: the breakpoints below read this panel's actual rendered width, not the
     // stage's (the two differ once the stage places the panel in a squeezed corner).
     <div data-testid="solution-player" className={`pointer-events-auto transition duration-300 ease-soft starting:translate-y-1 starting:opacity-0 ${className}`}>
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl p-2 text-sm text-fg-muted ${PANEL}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl p-2 text-sm text-fg-muted @max-[40rem]:gap-y-1 @max-[19rem]:gap-x-2 ${PANEL}`}>
         {status === 'solving' ? (
           <span data-testid="solution-finding" className="flex min-h-10 flex-1 items-center gap-3 pl-1.5">
             <FaceGlyph mode="thinking" colour={STICKER.yellow} />
@@ -76,19 +76,19 @@ export function SolutionPlayer({ status, moves, index, playing, speed, steps, op
 
             {/* On a short landscape screen the panel's own width is squeezed well below the stage's,
                 so the chip strip (a nice-to-have beside the status text) gives way first. */}
-            <div className="[@media(max-height:30rem)]:hidden">
-              <RouteStrip moves={moves} index={index} size="sm" trim={['', '@max-[26rem]:hidden', '@max-[40rem]:hidden']} />
+            <div className="@max-[26rem]:hidden [@media(max-height:30rem)]:hidden">
+              <RouteStrip moves={moves} index={index} size="sm" trim={['', '', '@max-[40rem]:hidden']} />
             </div>
-            {/* On a narrow stage the strip and the keys make the first line; the status its own
-                full-width line next; speed and Stop share a last line, spread apart. */}
-            <span aria-hidden className="hidden h-0 basis-full @max-[40rem]:block" />
+            {/* Two lines on a narrow stage, so the cube stays in view: the keys and Stop, then the
+                status and the speed. */}
+            <span aria-hidden className="order-1 hidden h-0 basis-full @max-[40rem]:block" />
 
             <button
               type="button"
               data-testid="solution-moves-toggle"
               onClick={() => setShowMoves((v) => !v)}
               aria-expanded={showMoves}
-              className="-my-1 flex min-w-0 flex-1 basis-full flex-col justify-center gap-0.5 rounded-md px-1.5 py-1 text-left leading-tight transition hover:bg-white/5 pointer-coarse:min-h-11 @min-[40rem]:basis-auto"
+              className="-my-1 flex min-w-0 flex-1 flex-col justify-center @max-[40rem]:order-2 gap-0.5 rounded-md px-1.5 py-1 text-left leading-tight transition hover:bg-white/5 pointer-coarse:min-h-11 @min-[40rem]:basis-auto"
             >
               <span className="flex items-center gap-1.5">
                 <span className={`whitespace-nowrap ${finished ? 'font-semibold text-sticker-green' : 'text-fg'}`} data-testid="solution-progress">
@@ -101,7 +101,7 @@ export function SolutionPlayer({ status, moves, index, playing, speed, steps, op
                   </svg>
                 </span>
               </span>
-              <span className="flex flex-wrap items-center gap-x-1.5 text-xs [@media(max-height:30rem)]:hidden">
+              <span className="flex flex-wrap items-center gap-x-1.5 text-xs @max-[22rem]:hidden [@media(max-height:30rem)]:hidden">
                 <span className="whitespace-nowrap">{steps} steps</span>
                 {optimal && (
                   <span className="flex items-center gap-1 whitespace-nowrap text-sticker-green">
@@ -112,10 +112,8 @@ export function SolutionPlayer({ status, moves, index, playing, speed, steps, op
               </span>
             </button>
 
-            {/* Speed and Stop: their own line on a narrow stage, spread to the far edges. */}
-            <div className="flex w-full basis-full items-center justify-between gap-2 @min-[40rem]:w-auto @min-[40rem]:basis-auto @min-[40rem]:justify-normal @min-[40rem]:contents">
               {/* The speed: a key slides under the one chosen. */}
-              <div role="group" aria-label="Speed" className="relative grid shrink-0 grid-cols-3 rounded-lg bg-plastic p-0.5 text-xs">
+              <div role="group" aria-label="Speed" className="relative grid @max-[40rem]:order-2 @max-[19rem]:hidden shrink-0 grid-cols-3 rounded-lg bg-plastic p-0.5 text-xs">
                 <span
                   aria-hidden
                   className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-md bg-raised shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_-2px_0_rgb(0_0_0/0.45)] transition-transform duration-300 ease-click"
@@ -134,10 +132,9 @@ export function SolutionPlayer({ status, moves, index, playing, speed, steps, op
                 ))}
               </div>
 
-              <button type="button" data-testid="solution-close" onClick={onClose} className={`${PANEL_BUTTON} @min-[40rem]:ml-auto`}>
+              <button type="button" data-testid="solution-close" onClick={onClose} className={`${PANEL_BUTTON} ml-auto @max-[19rem]:px-2`}>
                 {finished ? 'Close' : 'Stop'}
               </button>
-            </div>
           </>
         )}
 

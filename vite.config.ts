@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { pages } from './scripts/pages.ts'
 import vercel from './vercel.json' with { type: 'json' }
 
 // `vite preview` sends the headers the live site does, so what they block shows up before a deploy.
@@ -13,6 +14,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    pages(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
@@ -44,18 +46,25 @@ export default defineConfig({
         // every visitor's cache would be about 270 kB of waste.
         globIgnores: [
           'google*.html',
+          // One HTML file is enough offline: it draws every page.
+          '*/**/*.html',
+          '404.html',
           'mediapipe/**',
           'models/**',
           'assets/puzzles-dynamic-{4x4x4,megaminx,unofficial,side-events}-*',
           'assets/puzzle-geometry-*',
         ],
+        // An address with a file extension is a file (security.txt, the sitemap), not a page.
+        navigateFallbackDenylist: [/\.\w+$/],
         runtimeCaching: [
           {
             urlPattern: /\/(mediapipe|models)\//,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'cubepalm-gesture-assets',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              // Their addresses carry MediaPipe's version (src/core/gestures/handAssets.ts). Five files
+              // make a set, so a new version's push the old one's out.
+              cacheName: 'cubepalm-hands',
+              expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
         ],

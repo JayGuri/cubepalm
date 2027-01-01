@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "research": "vitest run --config vitest.research.config.ts",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:size": "node scripts/check-size.mjs",
     "setup:mediapipe": "node scripts/setup-mediapipe.mjs",
     "postinstall": "node scripts/setup-mediapipe.mjs",
     "predev": "node scripts/setup-mediapipe.mjs",

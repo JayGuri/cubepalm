@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CameraDebugOverlay } from '../CameraDebugOverlay'
+import { CubeLoader } from '../CubeLoader'
 import { PoseIcon } from '../HandsGuide'
 import { HandFaces } from '../pages/faces'
 import { useSolvedAfterMount } from '../pages/scramble'
@@ -231,9 +232,14 @@ export function Recorder() {
             <video ref={gestures.videoRef} className="h-full w-full -scale-x-100 object-cover" playsInline muted />
             <CameraDebugOverlay feed={gestures.feed} width={640} height={360} />
             {!gestures.ready && (
-              <p className="absolute inset-0 grid place-items-center p-4 text-center text-sm text-fg-muted">
-                {gestures.error ? 'The camera is not on.' : 'Starting the camera. Allow it if your browser asks.'}
-              </p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-fg-muted">
+                {!gestures.error && <CubeLoader progress={gestures.progress} cubie={14} />}
+                {gestures.error
+                  ? 'The camera is not on.'
+                  : gestures.progress < 1
+                    ? `Loading hand tracking, ${Math.floor(gestures.progress * 100)}% of 11 MB. Only the first time.`
+                    : 'Starting the camera. Allow it if your browser asks.'}
+              </div>
             )}
           </div>
 

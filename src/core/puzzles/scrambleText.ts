@@ -38,11 +38,12 @@ export function parseScramble(text: string): ParsedScramble {
     const match = TURN.exec(token)
     if (!match) {
       const lower = /^[rufldb]/.test(token)
+      const shown = token.length > 12 ? `${token.slice(0, 12)}…` : token
       return {
         turns,
         error: lower
-          ? `"${token}" is not a turn. Face letters are capitals: ${token[0].toUpperCase()}${token.slice(1)}.`
-          : `"${token}" is not a turn. Use R U F L D B, with ' for the other way and 2 for a half turn.`,
+          ? `"${shown}" is not a turn. Face letters are capitals: ${shown[0].toUpperCase()}${shown.slice(1)}.`
+          : `"${shown}" is not a turn. Use R U F L D B, with ' for the other way and 2 for a half turn.`,
       }
     }
     // "R2'" and "R'2" are the same half turn as "R2".

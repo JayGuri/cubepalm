@@ -28,10 +28,11 @@ Keyboards repeat a held key about thirty times a second. Repeats are ignored: tu
 
 The 3×3 is read by its colours, and a fixed lamp left red looking maroon and orange brown on the far side. A lamp now travels with the camera, a little above it. Exactly at the camera, a face seen square on reflects the lamp and washes out. The Mirror Cube keeps its fixed studio lights, because its reflections are what make it readable.
 
-## The headers are strict, with two exceptions
+## The headers are strict, with three exceptions
 
 `vercel.json` sends a Content-Security-Policy that allows only this site's own files. The exceptions:
 
+- `blob:` in `connect-src`: the hand-tracking runtime is downloaded once, with its progress shown, then handed to MediaPipe as a local `blob:` address. A `blob:` address never leaves the browser.
 - `'wasm-unsafe-eval'` in `script-src`: MediaPipe is WebAssembly and cannot start without it. It does not allow JavaScript `eval`.
 - `'unsafe-inline'` in `style-src`: React writes style attributes for the cubes and charts.
 
@@ -42,6 +43,14 @@ The 3×3 is read by its colours, and a fixed lamp left red looking maroon and or
 - **MediaPipe stays at 1.0.1.** A new version may read hands differently, and no automated test here can tell. Upgrade it with a webcam in front of you.
 - **`glob` is overridden** inside `workbox-build`, whose own range still allows a version with a known vulnerability. Remove the override when Workbox moves on.
 - **React Compiler lint rules are off.** The compiler is not used, and the rules object to the "latest value in a ref" pattern that keeps the 3D canvas from re-rendering with the clock.
+
+## One HTML file per address
+
+The app draws every page from one script, but LinkedIn, WhatsApp and the like read only the HTML. The build writes that HTML once per address with its own title and picture ([pages.ts](../scripts/pages.ts)). It also means the host can tell a real address from a wrong one and answer 404. A server that renders pages would do the same and more; this needs no server.
+
+## What a link says is never repeated
+
+An address is written by whoever shares it. The not-found page used to print it, and a broken scramble link used to quote it, so a link could make the site appear to say anything. Neither does now.
 
 ## Browser tests use one worker
 

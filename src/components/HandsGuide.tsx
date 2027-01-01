@@ -268,12 +268,15 @@ export function GuidePanel({
 
       {status === 'following' && guide && step && (
         <>
-          <RouteStrip moves={guide.steps} index={guide.index} />
+          {/* Where there is hardly room for the cube, the yellow turn key below says the same. */}
+          <div className="max-[22rem]:hidden short:@max-[40rem]:hidden">
+            <RouteStrip moves={guide.steps} index={guide.index} />
+          </div>
           {/* The move as the keyboard and the tests read it; the strip draws it. */}
           <span data-testid="guide-step" className="sr-only">
             {step}
           </span>
-          <span className="flex min-w-48 flex-1 flex-col gap-1 leading-tight">
+          <span className="flex min-w-48 flex-1 flex-col gap-1 leading-tight @max-[19rem]:min-w-0">
             <span className="text-fg">{describeStep(step)}</span>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
               {showHands && sign ? (
@@ -287,7 +290,7 @@ export function GuidePanel({
                   </span>
                 </span>
               ) : touch ? (
-                <span data-testid="guide-tap">Tap the yellow button</span>
+                <span data-testid="guide-tap" className="@max-[19rem]:hidden">Tap the yellow button</span>
               ) : (
                 <span className="flex items-center gap-1">
                   Key
@@ -306,7 +309,7 @@ export function GuidePanel({
                 </span>
               </span>
               {(optimal || refining) && (
-                <span className="flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5 @max-[19rem]:hidden">
                   {/* The search turns this face while it looks; proof that nothing shorter exists settles it. */}
                   <FaceGlyph mode={optimal ? 'solved' : 'thinking'} colour={STICKER.green} sticker={4} earn />
                   {optimal ? (

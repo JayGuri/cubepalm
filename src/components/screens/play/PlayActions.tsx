@@ -73,9 +73,9 @@ export function PlayActions({
   }
   const divider = <span aria-hidden className="h-4 w-px shrink-0 bg-white/10" />
   return (
-    <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-panel px-3 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:px-6 sm:py-3 [@media(max-height:30rem)]:py-2">
+    <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-panel px-3 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:px-6 sm:py-3 short:col-start-2 short:row-start-3 short:gap-y-1.5 short:px-3 short:py-2 short:shadow-none">
       {/* Starting the attempt over: a new scramble, or back to this one. */}
-      <div className="grid w-full grid-cols-[2fr_1fr_1fr] gap-1.5 sm:flex sm:w-auto sm:gap-2">
+      <div className="grid w-full grid-cols-[2fr_1fr_1fr] gap-1.5 sm:flex sm:w-auto sm:gap-2 short:grid short:w-full short:gap-1.5 short:*:px-0">
         {/* One control in two halves, two stickers on one strip of plastic: a random scramble, or one you choose. */}
         <div className="flex gap-1 rounded-lg bg-plastic">
           <button type="button" className={`${PRIMARY} min-w-0 flex-1`} onClick={onScramble} disabled={busy || solverDown}>
@@ -110,18 +110,19 @@ export function PlayActions({
       </div>
 
       {/* How the attempt is going, in a window in the plastic: above the buttons on a narrow screen, between them on a wide one. */}
-      <div className="order-first flex w-full justify-center md:order-none md:w-auto md:min-w-0 md:flex-1">
-        <div className={`flex min-h-10 max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg px-3 py-1 text-xs sm:text-sm ${WELL}`}>
+      <div className="order-first flex w-full justify-center lg:order-none lg:w-auto lg:min-w-0 lg:flex-1 short:order-first short:w-full short:flex-none">
+        <div className={`flex min-h-10 short:min-h-9 short:py-0 max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-lg px-3 py-1 text-xs sm:text-sm short:gap-x-2 short:px-2 short:text-xs ${WELL}`}>
           <span data-testid="solved-status" aria-live="polite" className={`flex items-center gap-2 font-semibold ${solved ? 'text-fg' : 'text-fg-muted'}`}>
             <FaceGlyph mode={busy ? 'thinking' : solved ? 'solved' : 'scrambled'} colour={face.colour} mixed={face.mixed} />
             {solved ? 'Solved' : 'Scrambled'}
           </span>
           {scrambleLength !== null && (
-            <>
+            // Once solved, the result takes its place where there is no room for both on one line.
+            <span className={`flex items-center gap-x-3 short:gap-x-2 ${timer.end !== null ? 'max-[24rem]:hidden short:hidden' : ''}`}>
               {divider}
               <button
                 type="button"
-                className="rounded text-fg-faint underline decoration-white/20 decoration-dotted underline-offset-4 hover:text-fg pointer-coarse:min-h-11"
+                className="rounded text-fg-faint underline decoration-white/20 decoration-dotted underline-offset-4 hover:text-fg pointer-coarse:min-h-11 short:min-h-9"
                 data-testid="scramble-length"
                 title={`${scrambleText}
 
@@ -130,7 +131,7 @@ Click to copy. Turns are counted the same way as your moves: a half turn counts 
               >
                 {copied ? 'Scramble copied' : `Scramble: ${scrambleLength}`}
               </button>
-            </>
+            </span>
           )}
           {divider}
           <span className="tabular-nums text-fg-faint" data-testid="move-count" title="Turns since the scramble; a half turn counts two">
@@ -150,7 +151,7 @@ Click to copy. Turns are counted the same way as your moves: a half turn counts 
       </div>
 
       {/* Help. Both stay in place (flat when they have nothing to do) so the bar never shifts. */}
-      <div className="grid w-full grid-cols-2 gap-1.5 sm:ml-auto sm:flex sm:w-auto sm:gap-2 md:ml-0">
+      <div className="grid w-full grid-cols-2 gap-1.5 sm:ml-auto sm:flex sm:w-auto sm:gap-2 lg:ml-0 short:grid short:w-full short:gap-1.5">
         <button
           type="button"
           data-testid="guide-me"
@@ -164,7 +165,7 @@ Click to copy. Turns are counted the same way as your moves: a half turn counts 
           <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden className="shrink-0 text-sticker-yellow max-[22rem]:hidden">
             <path d="M2.4 6A3.6 3.6 0 0 1 9.4 4.4M9.8 2.2v2.4H7.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <Label full="Guide me" short="Guide" />
+          Guide me
         </button>
         <button
           type="button"
@@ -174,19 +175,9 @@ Click to copy. Turns are counted the same way as your moves: a half turn counts 
           onClick={onSolve}
           disabled={busy || solved || solveActive || solverDown}
         >
-          <Label full="Solve for me" short="Solve" />
+          Solve for me
         </button>
       </div>
     </footer>
-  )
-}
-
-/** The full label, except on a mid-width screen, where the bar has to share its one row with the status. */
-function Label({ full, short }: { full: string; short: string }) {
-  return (
-    <>
-      <span className="md:max-lg:hidden">{full}</span>
-      <span className="hidden md:max-lg:inline">{short}</span>
-    </>
   )
 }

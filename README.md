@@ -78,7 +78,7 @@ Hand control needs a webcam and `localhost` or https.
 
 ```bash
 npm test                 # unit tests
-npx playwright install chromium   # once, for the next line
+npx playwright install chromium webkit firefox   # once, for the next line
 npx playwright test      # browser tests, about ten minutes
 npm run build            # type-check and production build
 ```
@@ -109,7 +109,7 @@ The long version is in [`docs/MATH.md`](docs/MATH.md), and the [How it works](ht
 | **The solver** | A background worker | If the worker fails to load, crashes or goes quiet, the solver moves to the main thread and carries on. If even that fails, the page says so and offers a retry; the cube stays playable |
 | **Offline** | One visit while online | The app, fonts and solver are cached. Hand tracking is cached the first time Hands is used |
 
-Camera frames never pass through React: the hand model runs in a worker, the skeleton is drawn straight to its canvas, and the 3D scene only redraws when something changes, so a cube sitting still costs nothing. On a touch screen a row of turn buttons stands in for the keyboard. On a phone the cube draws at a lower pixel ratio and the background search uses fewer workers, and that search pauses whenever the tab is hidden. Every push runs the type check, lint, unit tests and browser tests in GitHub Actions.
+Camera frames never pass through React: the hand model runs in a worker, the skeleton is drawn straight to its canvas, and the 3D scene only redraws when something changes, so a cube sitting still costs nothing. On a touch screen a row of turn buttons stands in for the keyboard. On a phone the cube draws at a lower pixel ratio and the background search uses fewer workers, and that search pauses whenever the tab is hidden. Every push runs the type check, lint, unit tests, and browser tests in Chromium, Firefox and Safari's engine in GitHub Actions. What is done to keep the site safe, and how to report a problem, is in [SECURITY.md](SECURITY.md).
 
 ## What is measured and what is not
 

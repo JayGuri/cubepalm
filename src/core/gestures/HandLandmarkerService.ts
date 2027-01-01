@@ -1,4 +1,5 @@
 import { FilesetResolver, HandLandmarker, type HandLandmarkerResult } from '@mediapipe/tasks-vision'
+import { downloadHandAssets, MEDIAPIPE_VERSION, type OnProgress } from './handAssets'
 import type { Handedness, LandmarkFrame } from './landmarks'
 
 // Thin wrapper over MediaPipe (spec 8.1). Everything downstream consumes the
@@ -6,7 +7,6 @@ import type { Handedness, LandmarkFrame } from './landmarks'
 // gesture FSM testable without this file, a camera, or WASM.
 
 const WASM_PATH = '/mediapipe/wasm'
-const MODEL_PATH = '/models/hand_landmarker.task'
 
 export class HandLandmarkerService {
   private landmarker: HandLandmarker | null = null
@@ -14,15 +14,22 @@ export class HandLandmarkerService {
   /** Which processor the model ended up on; null until it has started. */
   delegate: 'GPU' | 'CPU' | null = null
 
-  /** `inWorker`: load the build of the runtime that a module worker can import. */
-  async init(inWorker = false): Promise<void> {
+  /**
+   * `inWorker`: load the build of the runtime that a module worker can import.
+   * `onProgress` hears how much of the download has arrived; after that the model still has to start.
+   */
+  async init(inWorker = false, onProgress?: OnProgress): Promise<void> {
     if (this.landmarker) return
     // Both the runtime and the model are served from our own origin, so the app
     // keeps working offline after first load and never depends on a CDN.
-    const vision = await FilesetResolver.forVisionTasks(WASM_PATH, inWorker)
+    const files = await FilesetResolver.forVisionTasks(WASM_PATH, inWorker)
+    const version = `?v=${MEDIAPIPE_VERSION}`
+    const { runtime, model } = await downloadHandAssets(files.wasmBinaryPath + version, onProgress)
+    const wasmBinaryPath = URL.createObjectURL(new Blob([runtime], { type: 'application/wasm' }))
+    const vision = { ...files, wasmLoaderPath: files.wasmLoaderPath + version, wasmBinaryPath }
     const create = (delegate: 'GPU' | 'CPU') =>
       HandLandmarker.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: MODEL_PATH, delegate },
+        baseOptions: { modelAssetBuffer: model, delegate },
         runningMode: 'VIDEO',
         numHands: 2,
       })
@@ -40,6 +47,8 @@ export class HandLandmarkerService {
           `Hand tracking could not start on this device (neither its graphics card nor its processor could run the model). ${(cause as Error)?.message ?? ''}`.trim(),
         )
       }
+    } finally {
+      URL.revokeObjectURL(wasmBinaryPath)
     }
   }
 

@@ -63,7 +63,9 @@ export function trimUsage(events: UsageEvent[]): UsageEvent[] {
 }
 
 const isMethod = (v: unknown): v is InputMethod => typeof v === 'string' && (INPUT_METHODS as string[]).includes(v)
-const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+/** The last moment a Date can hold. Anything past it cannot be written as a date, and trying throws. */
+export const LATEST_TIME = 8.64e15
+const isTime = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= LATEST_TIME
 
 /** Keeps only events of a shape this version understands; anything else in storage is dropped. */
 export function sanitizeUsage(stored: unknown): UsageEvent[] {
@@ -91,12 +93,22 @@ export function loadUsage(): UsageEvent[] {
 }
 
 let cache: UsageEvent[] | null = null
+/** Recorded here, not yet written. */
+let unsaved: UsageEvent[] = []
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+// Another tab wrote to the log: take its version and add what is new here, or this tab's copy would wipe out that tab's solves.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY || e.key === null) cache = [...loadUsage(), ...unsaved]
+  })
+}
 
 /** Adds an event. Writes to storage are batched: a turn must never wait on the disk. */
 export function recordUsage(event: UsageEvent): void {
   cache ??= loadUsage()
   cache.push(event)
+  unsaved.push(event)
   cache = trimUsage(cache)
   clearTimeout(saveTimer)
   saveTimer = setTimeout(flushUsage, 1500)
@@ -105,6 +117,7 @@ export function recordUsage(event: UsageEvent): void {
 /** Writes what has been recorded so far. Called on a timer, and when the page is hidden. */
 export function flushUsage(): void {
   clearTimeout(saveTimer)
+  unsaved = []
   if (!cache) return
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cache))
@@ -115,6 +128,7 @@ export function flushUsage(): void {
 
 export function clearUsage(): void {
   cache = []
+  unsaved = []
   clearTimeout(saveTimer)
   try {
     localStorage.removeItem(STORAGE_KEY)

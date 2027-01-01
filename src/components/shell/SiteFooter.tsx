@@ -68,6 +68,9 @@ export function SiteFooter() {
             <Link to="/stats" className={LINK}>
               Your stats
             </Link>
+            <Link to="/privacy" className={LINK}>
+              Privacy
+            </Link>
           </Group>
         </nav>
       </div>

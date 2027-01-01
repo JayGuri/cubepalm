@@ -3,6 +3,7 @@ import type { Move } from '../../../core/puzzles/PuzzlePlugin'
 import { quarterTurns } from '../../../core/solvers/kociemba'
 import type { SavedAttempt } from '../../../state/attempt'
 import { usePuzzleStore } from '../../../state/puzzleStore'
+import { LATEST_TIME } from '../../../state/usageLog'
 
 // Best unassisted solve on this device, per puzzle.
 export interface BestResult {
@@ -15,7 +16,7 @@ export function loadBest(puzzleId: string): BestResult | null {
   try {
     const all = JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}') as Record<string, BestResult>
     const b = all[puzzleId]
-    return b && Number.isFinite(b.timeMs) && Number.isFinite(b.moves) ? b : null
+    return b && b.timeMs >= 0 && b.timeMs <= LATEST_TIME && Number.isInteger(b.moves) && b.moves >= 0 ? { timeMs: b.timeMs, moves: b.moves } : null
   } catch {
     return null
   }

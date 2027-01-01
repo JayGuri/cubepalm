@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test'
+import { readableClipboard } from './clipboard'
 
 // An attempt outlives the page it was started on, and a scramble can be sent as a link.
 
@@ -70,8 +71,8 @@ test('storage holding nonsense gives a fresh cube, not a broken one', async ({ p
   await expect(page.getByTestId('solved-status')).toHaveText('Solved')
 })
 
-test('a link carries a scramble to whoever opens it', async ({ page, context, browser }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('a link carries a scramble to whoever opens it', async ({ page, context, browser, browserName }) => {
+  await readableClipboard(context, browserName)
   await page.goto('/play/cube3')
   await ready(page)
   await page.getByTestId('custom-scramble').click()
@@ -128,4 +129,21 @@ test('a random scramble solved by hand sets a best time and lands on the stats p
   // One solve: no average yet, and no chart of a single dot.
   await expect(history).toContainText('not enough yet')
   await expect(page.getByTestId('solve-chart')).toHaveCount(0)
+})
+
+test('a solve made in one tab is not wiped out by another', async ({ page, context }) => {
+  await page.goto('/play/cube3')
+  await ready(page)
+  await page.keyboard.press('r')
+  const log = () => page.evaluate(() => JSON.parse(localStorage.getItem('cubepalm.usage.v1') ?? '[]') as { k: string }[])
+  await expect.poll(async () => (await log()).length).toBe(1)
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.evaluate(() => {
+    const solve = { k: 'solve', at: Date.now(), ms: 30_000, moves: 40, m: 'keys', help: false, ranked: true, p: 'cube3' }
+    localStorage.setItem('cubepalm.usage.v1', JSON.stringify([...JSON.parse(localStorage.getItem('cubepalm.usage.v1')!), solve]))
+  })
+  await page.bringToFront()
+  await page.keyboard.press('u')
+  await expect.poll(async () => (await log()).map((e) => e.k)).toEqual(['turn', 'solve', 'turn'])
 })

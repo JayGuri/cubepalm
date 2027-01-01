@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A new version may read hands differently, and no automated test can tell.
+      # Upgrade it with a webcam in front of you (docs/TECHNICAL_DECISIONS.md).
+      - dependency-name: '@mediapipe/tasks-vision'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone on its side: too short to stack the controls under the cube, so they go beside it. */
+@custom-variant short (@media (max-height: 30rem) and (min-width: 35rem));
+
 /* The two typefaces, served from /fonts and preloaded in index.html so they
    arrive with the page and nothing shifts when they appear. */
 @font-face {
@@ -76,6 +79,12 @@
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.28),
     inset 0 -3px 0 rgb(0 0 0 / 0.18);
+}
+
+/* Two quick taps on a turn button are two turns, not a request to zoom the page. */
+a,
+button {
+  touch-action: manipulation;
 }
 
 html {
@@ -389,8 +398,12 @@ html[data-turn] ::view-transition-new(root) {
 .cc-tumble {
   animation: cc-tumble 22s linear infinite;
 }
+/* A loading cube: a quarter turn, a look, the next one. */
+.cc-orient {
+  animation: cc-orient 5.2s var(--ease-turn) infinite;
+}
 /* Scrolled out of view: stop spinning. */
-.cc-stage[data-paused='1'] .cc-tumble {
+.cc-stage[data-paused='1'] :is(.cc-tumble, .cc-orient) {
   animation-play-state: paused;
 }
 .cc-cubie {
@@ -435,6 +448,13 @@ html[data-turn] ::view-transition-new(root) {
 /* A filter would flatten the 3D cubie, so dim the stickers themselves. */
 .cc-cubie[data-dim='1'] .cc-sticker span {
   opacity: 0.35;
+}
+@keyframes cc-orient {
+  0%, 12% { transform: rotateX(-26deg) rotateY(-34deg); }
+  25%, 37% { transform: rotateX(-26deg) rotateY(56deg); }
+  50%, 62% { transform: rotateX(-26deg) rotateY(146deg); }
+  75%, 87% { transform: rotateX(-26deg) rotateY(236deg); }
+  100% { transform: rotateX(-26deg) rotateY(326deg); }
 }
 @keyframes cc-tumble {
   0% { transform: rotateX(-26deg) rotateY(-34deg) translateY(0); }

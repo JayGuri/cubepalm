@@ -2,6 +2,31 @@
 
 Written for people who use or work on CubePalm. The commit history has the detail.
 
+## January 2027, second round
+
+**New**
+
+- On a phone held sideways the cube takes the full height, with the controls beside it. It used to get a strip 100 to 200 pixels tall.
+- Hands shows how much of its download has arrived, with a small cube that is solved when it is done.
+- A privacy page, and a way to report security problems privately.
+- Each page has its own title and picture when its link is shared.
+
+**Fixed**
+
+- On a slow connection, Hands gave up after 45 seconds and started its download again. It now waits for as long as the files keep arriving.
+- The guide and the solution player no longer cover the cube on a small screen.
+- Tips on a tablet no longer cover the cube, or explain keys it does not have.
+- A solve is no longer missing from Stats if you leave the page the moment you finish it, or play in two tabs.
+- A page that fails to download in Safari now offers to load it again.
+- A lesson's header no longer runs into the controls on a phone held sideways.
+- A link can no longer put its own words on the page, and damaged saved data can no longer break the stats page for good.
+- A wrong address answers 404. It used to answer as if it were a page.
+
+**Under the hood**
+
+- The game is now tested in Safari's engine and Firefox as well as Chromium, and attacked with hostile links, damaged storage and random mashing.
+- Build steps are pinned to exact commits. Dependabot, CodeQL, a search for committed secrets and size limits run on their own.
+
 ## January 2027
 
 **New**

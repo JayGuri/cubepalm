@@ -1,4 +1,6 @@
 import type { PuzzleId } from '../core/puzzles/PuzzlePlugin'
+import { MAX_SCRAMBLE_TURNS } from '../core/puzzles/scrambleText'
+import { LATEST_TIME } from './usageLog'
 
 // The solve in progress, kept on this device so that a refresh, a crash or a new
 // release of the app does not throw it away. A cube is the turns that made it,
@@ -33,9 +35,9 @@ export function sanitizeAttempt(stored: unknown): SavedAttempt | null {
   if (!Array.isArray(s.moves) || s.moves.length === 0 || s.moves.length > MAX_MOVES) return null
   if (!s.moves.every((m) => typeof m === 'string' && MOVE.test(m))) return null
   if (!isCount(s.startLength) || s.startLength > s.moves.length) return null
-  if (s.scrambleLength !== null && !isCount(s.scrambleLength)) return null
+  if (s.scrambleLength !== null && !(isCount(s.scrambleLength) && s.scrambleLength <= 2 * MAX_SCRAMBLE_TURNS)) return null
   if (typeof s.scrambleText !== 'string' || typeof s.ranked !== 'boolean' || typeof s.assisted !== 'boolean') return null
-  if (s.elapsedMs !== null && !(typeof s.elapsedMs === 'number' && Number.isFinite(s.elapsedMs) && s.elapsedMs >= 0)) return null
+  if (s.elapsedMs !== null && !(typeof s.elapsedMs === 'number' && s.elapsedMs >= 0 && s.elapsedMs <= LATEST_TIME)) return null
   return {
     moves: s.moves as string[],
     startLength: s.startLength,

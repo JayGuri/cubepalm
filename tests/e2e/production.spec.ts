@@ -24,7 +24,7 @@ test('every page works under the live security headers', async ({ page }) => {
   const seen = problems(page)
   const response = await page.goto('/')
   expect(response!.headers()['content-security-policy']).toContain("script-src 'self'")
-  for (const path of ['/', '/learn', '/how', '/settings', '/stats', '/record', '/play/mirror']) {
+  for (const path of ['/', '/learn', '/how', '/settings', '/stats', '/record', '/privacy', '/play/mirror']) {
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeAttached()
     await page.waitForTimeout(500)
@@ -64,4 +64,37 @@ test('once visited, it opens with no network, fonts and all', async ({ page, con
   })
   expect(fonts).toContain('loaded')
   expect(fonts).not.toContain('error')
+})
+
+test('each address answers with its own title and picture, before any script runs', async ({ request }) => {
+  const read = async (path: string) => {
+    const response = await request.get(path)
+    const html = await response.text()
+    const meta = (name: string) => new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`).exec(html)?.[1]
+    return { status: response.status(), title: /<title>(.*?)<\/title>/.exec(html)?.[1], share: meta('og:title'), image: meta('og:image'), robots: meta('robots') }
+  }
+  const seen = new Set<string | undefined>()
+  for (const path of ['/', '/learn', '/learn/cross', '/play/cube3', '/play/mirror', '/how', '/privacy']) {
+    const page = await read(path)
+    expect(page.status, path).toBe(200)
+    expect(page.robots, path).toBeUndefined()
+    seen.add(page.share)
+    const picture = await request.get(new URL(page.image!).pathname)
+    expect(picture.headers()['content-type'], path).toContain('image/png')
+  }
+  expect(seen.size).toBe(7)
+  for (const path of ['/nope', '/play/nope', '/learn/nope', '/assets/gone.js', '/learn.html']) {
+    const page = await read(path)
+    expect(page.status, path).toBe(404)
+    expect(page.robots, path).toBe('noindex')
+  }
+})
+
+test('an unknown address shows the not-found page, and security.txt is a file, not a page', async ({ page, request }) => {
+  await page.goto('/nope')
+  await expect(page.getByTestId('not-found')).toBeVisible()
+  const contact = await (await request.get('/.well-known/security.txt')).text()
+  expect(contact).toContain('Contact: https://github.com/JayGuri/cubepalm/security')
+  // It is meant to be renewed before it runs out. This is the reminder.
+  expect(new Date(/Expires: (.*)/.exec(contact)![1]).getTime()).toBeGreaterThan(Date.now())
 })
