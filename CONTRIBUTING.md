@@ -16,7 +16,7 @@ These are the places where I know the project is weakest, roughly in order of ho
 
 **The Academy.** The lessons are in `src/core/academy/lessons.ts` and the beginner solver behind the guided mode is in `src/core/academy/teach/`. Better explanations, other languages, and cases a beginner gets stuck on that the text does not cover are all welcome.
 
-**Accessibility, phones and other browsers.** The browser tests run in Chromium, so that is where I have looked hardest. Safari and Firefox need more eyes, and so do small screens and screen readers.
+**Accessibility, phones and other browsers.** The browser tests run in Chromium, Firefox and WebKit, which is Safari's engine but not an iPhone. Real phones need more eyes, and so do screen readers.
 
 **Tests and docs.** If something confused you while reading, that is a bug in the docs. Fix it or tell me.
 
@@ -49,7 +49,7 @@ npm run research      # regenerates docs/research/*.md, about nine minutes
 
 You rarely need all of them. Run the ones near what you changed: a solver change needs `npm test` and the guided-solve browser tests; a change to a screen needs the browser tests for that screen. The browser tests draw the 3D cube in software, so they are slow. That is normal. They also make a production build and test it with the live site's security headers, so if you add something that loads from another address, `production.spec.ts` will tell you.
 
-If the browser tests all fail at once within a few milliseconds, the browser they need is missing: `npx playwright install chromium`.
+If the browser tests all fail at once within a few milliseconds, the browser they need is missing: `npx playwright install chromium webkit firefox`. To run one browser only, add `--project=chromium`.
 
 ## How I would like changes to look
 

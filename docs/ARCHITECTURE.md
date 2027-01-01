@@ -88,7 +88,7 @@ Helpers use the same `SolverRequest` and `SolverResponse` types, but the service
 
 ### 2.3 Hand-tracking worker
 
-The worker owns one `HandLandmarkerService`, which wraps MediaPipe's `HandLandmarker` configured with `runningMode: 'VIDEO'` and `numHands: 2`. The WebAssembly runtime and the model are loaded from the application's own origin (`WASM_PATH = '/mediapipe/wasm'`, `MODEL_PATH = '/models/hand_landmarker.task'`), not from a CDN ([HandLandmarkerService.ts]).
+The worker owns one `HandLandmarkerService`, which wraps MediaPipe's `HandLandmarker` configured with `runningMode: 'VIDEO'` and `numHands: 2`. The WebAssembly runtime and the model are loaded from the application's own origin (`/mediapipe/wasm` and `/models`), not from a CDN. `downloadHandAssets` fetches the two big files at once, counts the bytes so the camera panel can show progress, and hands them to MediaPipe directly, so neither can be downloaded twice. Their addresses carry MediaPipe's version, so an upgrade never meets an old cached runtime ([handAssets.ts], [HandLandmarkerService.ts]).
 
 The worker accepts these requests (`TrackerRequest` in [handTracker.worker.ts]):
 
@@ -105,7 +105,7 @@ The worker sends these replies (`TrackerResponse`):
 | `failed` | `error: string` | The model could not be loaded. |
 | `result` | `frame: LandmarkFrame \| null` | The hands found in one frame, or `null` if detection threw or the frame was skipped. |
 
-The worker is created only when the user switches the play screen to Hands mode: `useHandGestures` runs only while `enabled` is true, and [FreePlay.tsx] passes `enabled: inputMode === 'hands'`. `startWorkerTracker` requires `Worker`, `createImageBitmap` and `OffscreenCanvas` to exist, posts `init`, and waits up to `WORKER_START_MS = 45_000` for `ready`. The worker is terminated by `dispose()`, which the hook calls when Hands mode is switched off or the screen unmounts ([handTracker.ts], [useHandGestures.ts]).
+The worker is created only when the user switches the play screen to Hands mode: `useHandGestures` runs only while `enabled` is true, and [FreePlay.tsx] passes `enabled: inputMode === 'hands'`. `startWorkerTracker` requires `Worker`, `createImageBitmap` and `OffscreenCanvas` to exist, posts `init`, and gives up after `WORKER_START_MS = 45_000` of silence; every piece of the download that arrives starts that wait again, so a slow connection is not mistaken for a dead worker. The worker is terminated by `dispose()`, which the hook calls when Hands mode is switched off or the screen unmounts ([handTracker.ts], [useHandGestures.ts]).
 
 ### 2.4 Service worker
 
@@ -326,7 +326,7 @@ Every read and write is inside `try`/`catch`. If storage is blocked or full the 
 
 `best.v1` stores the lowest time and the lowest move count separately, so the two numbers may come from different attempts ([useSolveSession.ts]).
 
-The service worker also keeps a Cache Storage cache named `cubepalm-gesture-assets` for the MediaPipe files ([vite.config.ts]).
+The service worker also keeps a Cache Storage cache named `cubepalm-hands` for the MediaPipe files ([vite.config.ts]).
 
 The usage log is never sent anywhere; the stats page can save it to a file.
 
@@ -350,7 +350,7 @@ The application was previously named Palmtwist. [migrateStorage.ts] is the first
 | Camera blocked, absent, in use, or no camera API | The `name` of the `getUserMedia` error, or `getUserMedia` missing ([useHandGestures.ts], [camera.ts]) | A specific message in the camera panel for each case ([CameraPanel.tsx]) | Stops any stream, disposes the model. Mouse, touch and keyboard continue to work. |
 | The camera is unplugged or taken by another app | The video track's `ended` event ([useHandGestures.ts]) | A message that the camera disconnected, with Try again | Stops the stream and the tracker; Try again starts both afresh. |
 | Camera frames cannot be copied or read | `detect` rejects ([useHandGestures.ts]) | Nothing, unless 25 fail in a row | Skips the frame. After 25 in a row it stops, says so and offers Try again. |
-| Hand-tracking worker cannot start | Missing browser features, a worker `error` event, a `failed` reply, or no `ready` within `WORKER_START_MS = 45_000` ([handTracker.ts]) | Tracking still works; the camera panel's tooltip reads `main/GPU` or `main/CPU` | Terminates the worker and runs the model on the main thread at a rate limited by its measured cost. |
+| Hand-tracking worker cannot start | Missing browser features, a worker `error` event, a `failed` reply, or `WORKER_START_MS = 45_000` with no sign of life ([handTracker.ts]) | Tracking still works; the camera panel's tooltip reads `main/GPU` or `main/CPU` | Terminates the worker and runs the model on the main thread at a rate limited by its measured cost. |
 | The GPU refuses the model | `createFromOptions` with the `GPU` delegate throws ([HandLandmarkerService.ts]) | Nothing, apart from the tooltip reading `CPU` | Retries with the `CPU` delegate. If that also fails, the error text is shown in the camera panel. |
 | Detection is slow, throws on a frame, or the video timestamp does not advance | A result is still awaited ([handTracker.ts]); `try`/`catch` in the worker ([handTracker.worker.ts]); `timestampMs <= lastTimestamp` ([HandLandmarkerService.ts]) | At most a lower tracking rate | Skips that frame; frames are never queued. |
 | A hand is tracked with low confidence, or no hand is seen | Score below 0.5; empty `hands` ([signGestures.ts], [GestureConfidenceIndicator.tsx]) | "Low confidence - improve lighting" or "No hand detected" | Ignores the hand. With no usable hand the gesture state machine resets ([GestureRecognizer.ts]). |
@@ -391,11 +391,11 @@ The MediaPipe runtime is copied from `node_modules` into `public/` by [setup-med
 [vite.config.ts] configures `VitePWA` with `registerType: 'autoUpdate'` and `injectRegister: false`; registration is done in [main.tsx]. The Workbox settings are:
 
 - **Precache exclusions** (`globIgnores`): `mediapipe/**`, `models/**`, the chunks for cubing.js puzzles the application never loads (`assets/puzzles-dynamic-{4x4x4,megaminx,unofficial,side-events}-*`), and `assets/puzzle-geometry-*`. The list itself is every `js`, `css`, `html`, `svg` and `woff2` file, so the fonts work offline too.
-- **Runtime caching.** Requests whose URL matches `/(mediapipe|models)/` use the `CacheFirst` strategy in the cache `cubepalm-gesture-assets`, with at most 20 entries kept for up to 365 days. The hand-tracking files are therefore cached the first time Hands mode is used, not at install.
+- **Runtime caching.** Requests whose URL matches `/(mediapipe|models)/` use the `CacheFirst` strategy in the cache `cubepalm-hands`, with at most 5 entries (one version's files) kept for up to 365 days. The hand-tracking files are therefore cached the first time Hands mode is used, not at install.
 
-[vercel.json] configures the static host: every path except `/assets/`, `/mediapipe/` and `/models/` falls back to `/index.html` so client-side routes work on reload (a missing asset is a 404, not a page), files under `/assets/` are served with `max-age=31536000, immutable`, and files under `/mediapipe/` and `/models/` with `max-age=604800`.
+The build writes one HTML file per address, each with its own title, description and share picture, and a `404.html` that the host answers unknown addresses with ([pages.ts]). They all start the same application. [vercel.json] sets the headers: files under `/assets/`, `/mediapipe/` and `/models/` are served with `max-age=31536000, immutable`, since their addresses change when they do.
 
-Every response carries a Content-Security-Policy that allows only the site's own files, plus `nosniff`, a ban on framing, a referrer policy, and a Permissions-Policy that allows the camera and nothing else. `vite preview` reads the same headers from the same file. Because the policy forbids code made from text, the hand-tracking worker builds its `import` that way only on the dev server ([handTracker.worker.ts]).
+Every response carries a Content-Security-Policy that allows only the site's own files, plus `nosniff`, a ban on framing, a referrer policy, and a Permissions-Policy that allows the camera and nothing else. `Access-Control-Allow-Origin` names this site only, so others cannot load the 19 MB of hand-tracking files from here. `vite preview` reads the same headers from the same file. Because the policy forbids code made from text, the hand-tracking worker builds its `import` that way only on the dev server ([handTracker.worker.ts]).
 
 ### 9.3 Continuous integration
 
@@ -423,7 +423,7 @@ Every response carries a Content-Security-Policy that allows only the site's own
 | State and metadata | [puzzleStore.test.ts], [settingsStore.test.ts], `attempt`, `solveStats` and [pageMeta.test.ts] | The `startLength` rule; settings validation; saved attempts, broken ones included; averages; per-page titles. |
 | Lessons | [academy.test.ts] | Lesson stages and practice positions. |
 
-**Browser tests (Playwright).** The spec files in [tests/e2e] drive the real application in Chromium. [playwright.config.ts] starts the development server and, for [production.spec.ts], a fresh production build with the live headers. It uses one worker, a 90 s test timeout, a 15 s assertion timeout and one retry; the comments explain that WebGL is rendered in software in the headless browser and is slow. They cover mouse drag, keyboard and touch-button control, scramble and solve on both puzzles, the Undo and Reset rule, custom scrambles, the guided solve including a wrong move, lessons, settings persistence and the storage migration, the view lock, hand signs through the injection seam (section 3), the solver fallback (by blocking the worker script's request), recovery from a simulated lost WebGL context, resuming an attempt, scramble links, and camera failures using Chromium's fake camera. The production spec opens every page, solves a cube, starts the real hand model in its worker, and opens the app with the network off.
+**Browser tests (Playwright).** The spec files in [tests/e2e] drive the real application in Chromium, and the ones that play the game without a camera also run in WebKit (Safari's engine) and Firefox. [playwright.config.ts] starts the development server and, for [production.spec.ts], a fresh production build with the live headers. It uses one worker, a 90 s test timeout, a 15 s assertion timeout and one retry; the comments explain that WebGL is rendered in software in the headless browser and is slow. They cover mouse drag, keyboard and touch-button control, scramble and solve on both puzzles, the Undo and Reset rule, custom scrambles, the guided solve including a wrong move, lessons, settings persistence and the storage migration, the view lock, hand signs through the injection seam (section 3), the solver fallback (by blocking the worker script's request), recovery from a simulated lost WebGL context, resuming an attempt, scramble links, and camera failures using Chromium's fake camera. They also attack the site: hostile links, tampered storage, storage blocked, and twenty seconds of mashing every control ([abuse.spec.ts]). The layout spec checks on seven touch screens, upright and sideways, that the cube stays big enough and nothing covers the controls. The production spec opens every page, solves a cube, starts the real hand model in its worker, and opens the app with the network off.
 
 A separate configuration, [vitest.research.config.ts], runs experiment files under `research/` with `npm run research`. These are excluded from `npm test` and are not part of CI.
 
@@ -438,9 +438,12 @@ A separate configuration, [vitest.research.config.ts], runs experiment files und
 - **Two gesture layers run per frame.** The older state machine in [GestureRecognizer.ts] still computes pinch, grab, twist and undo events on every frame, but the play screen forwards only its `ORBIT` and `ZOOM` events; layer turns come only from the sign recogniser.
 - **Scrambles are uniform with one exception.** `randomScramble` draws a uniformly random reachable state but draws again if the solution found in 250 ms has fewer than 16 moves, so very easy states are excluded. The check against recent scrambles gives up after 5 redraws ([twoPhase.ts], [kociemba.ts]).
 - **No server means no synchronisation.** Settings, lesson progress and best results exist only in one browser's `localStorage`. They do not follow the user to another device and are lost if site data is cleared.
-- **What CI does not exercise.** The MediaPipe model is started and fed Chromium's fake camera, but never shown a hand: what it makes of a real one, in a real room, is not covered by automated tests. Nor are GPU rendering, Safari or Firefox.
+- **What CI does not exercise.** The MediaPipe model is started and fed Chromium's fake camera, but never shown a hand: what it makes of a real one, in a real room, is not covered by automated tests. Nor is GPU rendering. Safari is covered by its engine, WebKit, not by the real app on an iPhone.
 
 [App.tsx]: ../src/App.tsx
+[abuse.spec.ts]: ../tests/e2e/abuse.spec.ts
+[handAssets.ts]: ../src/core/gestures/handAssets.ts
+[pages.ts]: ../scripts/pages.ts
 [main.tsx]: ../src/main.tsx
 [pageMeta.ts]: ../src/pageMeta.ts
 [migrateStorage.ts]: ../src/migrateStorage.ts
