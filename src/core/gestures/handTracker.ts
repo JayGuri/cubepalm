@@ -1,3 +1,4 @@
+import type { OnProgress } from './handAssets'
 import type { LandmarkFrame } from './landmarks'
 import type { TrackerRequest, TrackerResponse } from './handTracker.worker'
 
@@ -16,10 +17,11 @@ export interface HandTracker {
 }
 
 // A worker that cannot start usually says so at once; one that hangs must not
-// leave Hands mode waiting for ever.
+// leave Hands mode waiting for ever. Counted from the last sign of life: on a slow
+// connection the download alone takes longer than this.
 const WORKER_START_MS = 45_000
 
-function startWorkerTracker(): Promise<HandTracker> {
+function startWorkerTracker(onProgress: OnProgress): Promise<HandTracker> {
   return new Promise((resolve, reject) => {
     if (typeof Worker === 'undefined' || typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') {
       reject(new Error('no worker support'))
@@ -33,7 +35,8 @@ function startWorkerTracker(): Promise<HandTracker> {
       waiting?.(null)
       reject(new Error(reason))
     }
-    const timer = setTimeout(() => giveUp('hand-tracking worker did not start'), WORKER_START_MS)
+    const giveUpLater = () => setTimeout(() => giveUp('hand-tracking worker did not start'), WORKER_START_MS)
+    let timer = giveUpLater()
     // Set if the worker dies after it has started: every later detect then fails
     // loudly, where it used to return nothing for ever.
     let died = false
@@ -41,6 +44,12 @@ function startWorkerTracker(): Promise<HandTracker> {
     worker.onmessage = (e: MessageEvent<TrackerResponse>) => {
       const message = e.data
       if (message.type === 'failed') return giveUp(message.error)
+      if (message.type === 'progress') {
+        clearTimeout(timer)
+        timer = giveUpLater()
+        onProgress(message.fraction)
+        return
+      }
       if (message.type === 'result') {
         const done = waiting
         waiting = null
@@ -78,11 +87,11 @@ function startWorkerTracker(): Promise<HandTracker> {
   })
 }
 
-async function startMainTracker(): Promise<HandTracker> {
+async function startMainTracker(onProgress: OnProgress): Promise<HandTracker> {
   // MediaPipe's code is only downloaded here, the first time it is needed.
   const { HandLandmarkerService } = await import('./HandLandmarkerService')
   const service = new HandLandmarkerService()
-  await service.init()
+  await service.init(false, onProgress)
   return {
     where: 'main',
     delegate: service.delegate ?? 'CPU',
@@ -92,10 +101,10 @@ async function startMainTracker(): Promise<HandTracker> {
 }
 
 /** The worker if it will start, the main thread if not. Rejects only if neither can run the model. */
-export async function createHandTracker(): Promise<HandTracker> {
+export async function createHandTracker(onProgress: OnProgress): Promise<HandTracker> {
   try {
-    return await startWorkerTracker()
+    return await startWorkerTracker(onProgress)
   } catch {
-    return startMainTracker()
+    return startMainTracker(onProgress)
   }
 }

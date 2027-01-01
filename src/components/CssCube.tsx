@@ -95,6 +95,8 @@ interface Props {
   autoplay?: boolean
   /** Spin slowly on its own. */
   tumble?: boolean
+  /** Show one side after another, a quarter turn at a time. */
+  orient?: boolean
   /** Lean toward the pointer. */
   followPointer?: boolean
   /** "mirror" draws the Mirror Cube: one colour, every block a different size. */
@@ -119,6 +121,7 @@ export function CssCube({
   cubie = 66,
   autoplay = false,
   tumble = false,
+  orient = false,
   followPointer = false,
   variant = 'standard',
   setup,
@@ -291,7 +294,7 @@ export function CssCube({
     <div aria-hidden ref={stageRef} className={`cc-stage ${className}`}>
       <div ref={tiltRef} className="transition-transform duration-500 ease-out" style={{ transformStyle: 'preserve-3d' }}>
         <div
-          className={`cc-cube ${tumble ? 'cc-tumble' : ''}`}
+          className={`cc-cube ${tumble ? 'cc-tumble' : orient ? 'cc-orient' : ''}`}
           style={{ ['--hs' as string]: `${cubie / 2}px`, ['--c' as string]: `${cubie}px`, ...(tumble ? tumbleStyle : held) }}
         >
           {mirror &&

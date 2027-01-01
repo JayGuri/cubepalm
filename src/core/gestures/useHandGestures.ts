@@ -56,6 +56,8 @@ export interface UseHandGesturesResult {
   tracker: string | null
   error: string | null
   ready: boolean
+  /** How much of the hand model has been downloaded, 0 to 1. */
+  progress: number
   /** Start again from nothing, after an error. */
   retry: () => void
 }
@@ -90,6 +92,7 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
   const [ready, setReady] = useState(false)
   const [tracker, setTracker] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [progress, setProgress] = useState(0)
 
   // Running, and then not: nobody should go on waiting for frames that will not come.
   const stop = (reason: string) => {
@@ -108,7 +111,10 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
         // Ask for the camera straight away so the browser's permission prompt
         // appears the moment Hands is chosen. The hand model (a few MB) loads
         // alongside it instead of in front of it, in a worker where it can.
-        model = createHandTracker()
+        // Whole percents: a render for every network packet would be hundreds.
+        model = createHandTracker((fraction) => {
+          if (!cancelled) setProgress(Math.floor(fraction * 100) / 100)
+        })
         const [service, camera] = await Promise.all([model, startCamera().then((s) => (stream = s))])
         if (cancelled) {
           stopCamera(camera)
@@ -139,6 +145,7 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
     return () => {
       cancelled = true
       setReady(false)
+      setProgress(0)
       setTracker(null)
       // The next attempt starts clean: this one's error is not its error.
       setError(null)
@@ -223,6 +230,6 @@ export function useHandGestures(options: UseHandGesturesOptions): UseHandGesture
     }
   }, [enabled, attempt, thresholds, targetFps])
 
-  return { videoRef, feed, tracker, error, ready, retry: () => setAttempt((n) => n + 1) }
+  return { videoRef, feed, tracker, error, ready, progress, retry: () => setAttempt((n) => n + 1) }
 }
 

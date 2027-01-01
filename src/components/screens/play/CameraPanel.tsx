@@ -3,8 +3,8 @@ import { CameraDebugOverlay } from '../../CameraDebugOverlay'
 import { GestureConfidenceIndicator } from '../../GestureConfidenceIndicator'
 import { HAND_COLOR } from '../../../core/gestures/signGestures'
 import type { GestureFeed } from '../../../core/gestures/useHandGestures'
-import { PANEL, PANEL_BUTTON, STICKER } from './buttonStyles'
-import { FaceGlyph } from './FaceGlyph'
+import { CubeLoader } from '../../CubeLoader'
+import { PANEL, PANEL_BUTTON } from './buttonStyles'
 
 /** The small live view of your hands, with what the camera currently reads from them. */
 export function CameraPanel({
@@ -12,6 +12,7 @@ export function CameraPanel({
   feed,
   tracker,
   ready,
+  progress,
   error,
   onRetry,
   signs,
@@ -22,6 +23,8 @@ export function CameraPanel({
   tracker: string | null
   /** The camera is running and the hand model has loaded. */
   ready: boolean
+  /** How much of the hand model has been downloaded, 0 to 1. */
+  progress: number
   error: string | null
   /** Start the camera again, after an error. */
   onRetry: () => void
@@ -33,7 +36,7 @@ export function CameraPanel({
       data-testid="camera-panel"
       data-tracker={tracker ?? ''}
       title={tracker ? `Hand tracking: ${tracker}` : undefined}
-      className={`absolute right-3 top-3 w-36 rounded-xl p-1 transition duration-300 ease-soft starting:opacity-0 @min-[40rem]:right-4 @min-[40rem]:top-4 @min-[40rem]:w-64 [@media(max-height:30rem)]:@min-[40rem]:w-48 ${PANEL}`}
+      className={`absolute right-3 top-3 w-36 @max-[19rem]:w-28 rounded-xl p-1 transition duration-300 ease-soft starting:opacity-0 @min-[40rem]:right-4 @min-[40rem]:top-4 @min-[40rem]:w-64 [@media(max-height:30rem)]:@min-[40rem]:w-48 ${PANEL}`}
     >
       {/* The picture sits in the plastic like a screen. */}
       <div className="relative aspect-video overflow-hidden rounded-lg bg-black shadow-[inset_0_0_0_1px_rgb(0_0_0/0.6)]">
@@ -41,9 +44,16 @@ export function CameraPanel({
         <video ref={videoRef} className="h-full w-full -scale-x-100 object-cover" playsInline muted data-testid="gesture-video" />
         <CameraDebugOverlay feed={feed} width={256} height={144} />
         {!ready && !error && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-2 text-center text-[0.7rem] leading-snug text-fg-faint sm:text-xs" data-testid="camera-starting">
-            <FaceGlyph mode="thinking" colour={STICKER.yellow} sticker={5} />
-            Starting the camera. Allow it if your browser asks.
+          <div className="absolute inset-0 flex items-center justify-center gap-1 px-1.5 text-[0.7rem] leading-snug text-fg-muted @min-[40rem]:gap-3 @min-[40rem]:text-xs" data-testid="camera-starting">
+            <CubeLoader progress={progress} cubie={9} />
+            {progress < 1 ? (
+              <p className="min-w-0">
+                <b className="block tabular-nums text-fg">Loading {Math.floor(progress * 100)}%</b>
+                <span className="@max-[19rem]:hidden">11 MB, only the first time</span>
+              </p>
+            ) : (
+              <p className="min-w-0">Starting. Allow the camera if asked.</p>
+            )}
           </div>
         )}
       </div>
@@ -59,7 +69,8 @@ export function CameraPanel({
           </button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-0.5 pt-1.5">
+        // Until the tracker is running it has seen nothing, so it says nothing; the line keeps its place.
+        <div className={`flex items-center justify-between gap-2 px-1.5 pb-0.5 pt-1.5 ${ready ? '' : 'invisible'}`}>
           <GestureConfidenceIndicator feed={feed} />
           <span className="shrink-0 text-xs text-fg-muted @max-[40rem]:hidden" data-testid="gesture-state">
             {signs.length

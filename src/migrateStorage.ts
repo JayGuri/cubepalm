@@ -11,3 +11,6 @@ try {
 } catch {
   // Storage blocked: there is nothing to carry over.
 }
+
+// Hand tracking's files used to be cached here, 19 MB with no version in their addresses.
+void globalThis.caches?.delete('cubepalm-gesture-assets').catch(() => false)

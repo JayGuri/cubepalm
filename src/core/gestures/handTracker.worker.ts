@@ -10,6 +10,7 @@ import type { LandmarkFrame } from './landmarks'
 export type TrackerRequest = { type: 'init' } | { type: 'frame'; bitmap: ImageBitmap; timestampMs: number }
 
 export type TrackerResponse =
+  | { type: 'progress'; fraction: number }
   | { type: 'ready'; delegate: 'GPU' | 'CPU' }
   | { type: 'failed'; error: string }
   | { type: 'result'; frame: LandmarkFrame | null }
@@ -32,7 +33,7 @@ self.onmessage = async (e: MessageEvent<TrackerRequest>) => {
   const request = e.data
   if (request.type === 'init') {
     try {
-      await service.init(true)
+      await service.init(true, (fraction) => reply({ type: 'progress', fraction }))
       reply({ type: 'ready', delegate: service.delegate ?? 'CPU' })
     } catch (err) {
       reply({ type: 'failed', error: (err as Error).message })
