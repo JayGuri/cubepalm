@@ -13,7 +13,7 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# Every action is pinned to an exact commit, so a moved tag cannot swap in other code. Dependabot moves the pins.
+# Every action is pinned to an exact commit, so a moved tag cannot swap in other code. Move a pin by hand to upgrade.
 jobs:
   check:
     runs-on: ubuntu-latest
