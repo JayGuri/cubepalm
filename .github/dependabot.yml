@@ -3,7 +3,8 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    # 0: no routine update branches. Security fixes are still proposed. Raise it to get updates again.
+    open-pull-requests-limit: 0
     groups:
       minor-and-patch:
         update-types: [minor, patch]
@@ -14,3 +15,8 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    open-pull-requests-limit: 0
+    # Together: CodeQL's two steps only work at the same version.
+    groups:
+      actions:
+        patterns: ['*']

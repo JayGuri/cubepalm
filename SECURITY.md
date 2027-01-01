@@ -20,6 +20,6 @@ CubePalm is a static site. It has no server code, database, accounts, passwords 
 - A Content-Security-Policy that allows only the site's own files and connections. The reasons for its three exceptions are in [TECHNICAL_DECISIONS.md](docs/TECHNICAL_DECISIONS.md).
 - No framing by other sites, and the browser features the site does not use are switched off.
 - Browser tests that try hostile links, tampered storage and random mashing (`tests/e2e/abuse.spec.ts`).
-- On every push: an audit for known vulnerabilities, a search for committed secrets, and CodeQL. Build steps are pinned to exact commits, and Dependabot proposes updates.
+- On every push: an audit for known vulnerabilities, a search for committed secrets, and CodeQL. Build steps are pinned to exact commits, and Dependabot is set to propose security fixes only.
 
 Best times live in the player's own browser and can be edited there. With no leaderboard to cheat, that is not treated as a security problem.

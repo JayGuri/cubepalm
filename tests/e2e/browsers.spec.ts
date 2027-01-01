@@ -15,7 +15,8 @@ async function withDrawnCamera(page: Page) {
       }, 40)
       return canvas.captureStream(25)
     }
-    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = getUserMedia
+    // On the prototype: WebKit forgets what is set on navigator.mediaDevices itself.
+    if (window.MediaDevices) MediaDevices.prototype.getUserMedia = getUserMedia
     else Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia } })
   })
 }
@@ -30,9 +31,12 @@ async function openPlay(page: Page) {
 test('hand tracking starts, and the cube still turns while it runs', async ({ page }) => {
   test.setTimeout(180_000)
   await withDrawnCamera(page)
+  let downloads = 0
+  page.on('request', (r) => void (r.url().includes('hand_landmarker.task') && downloads++))
   await openPlay(page)
   await page.getByTestId('input-mode-hands').click()
   await expect(page.getByTestId('camera-panel')).toHaveAttribute('data-tracker', /(worker|main)\/(GPU|CPU)/, { timeout: 150_000 })
+  expect(downloads, 'the model is downloaded once, wherever it ends up running').toBe(1)
   await expect(page.getByTestId('gesture-error')).toHaveCount(0)
   await page.keyboard.press('r')
   await expect(page.getByTestId('solved-status')).toHaveText('Scrambled')
