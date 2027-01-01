@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readableClipboard } from './clipboard'
 
 test('home lists the 3x3 and links into free play', async ({ page }) => {
   await page.goto('/')
@@ -239,8 +240,8 @@ test('a lost graphics context is rebuilt when the browser gives it back', async 
   await expect(page.getByTestId('move-count')).toHaveText('3 moves')
 })
 
-test('the scramble can be copied as notation', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('the scramble can be copied as notation', async ({ page, context, browserName }) => {
+  await readableClipboard(context, browserName)
   await page.goto('/play/cube3')
   await expect(page.getByTestId('app')).toHaveAttribute('data-solver-ready', 'true', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Scramble', exact: true }).click()
