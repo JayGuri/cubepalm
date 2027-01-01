@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { GuidePanel, HandsKey, SignsHud } from '../HandsGuide'
 import { LessonPanel } from '../LessonPanel'
 import { PuzzleCanvas } from '../PuzzleCanvas'
+import { PageLoader } from '../shell/Faces'
 import { SolutionPlayer } from '../SolutionPlayer'
 import { BUTTON, KEY_SURFACE, STICKER, WELL } from './play/buttonStyles'
 import { CameraPanel } from './play/CameraPanel'
@@ -451,7 +452,8 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
       setSearchParams({}, { replace: true })
       const { turns, error: problem } = scrambleFromParam(linked)
       if (!problem && turns.length > 0) return applyCustomScramble(turns)
-      setQueueError(`The scramble in that link could not be read. ${problem ?? ''}`.trim())
+      // What the link said is not repeated: whoever wrote it could make it say anything.
+      setQueueError('The scramble in that link could not be read.')
     }
     if (!saved) return
     const moves = saved.moves.map((n) => ({ alg: new Alg(n), snapAngleDeg: 90 }))
@@ -608,12 +610,18 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
         onToggleLock={toggleCameraLock}
       />
 
-      {status === 'loading' && <p className="p-6 text-fg-faint">Loading the cube…</p>}
+      {status === 'loading' && <PageLoader label="Loading the cube" />}
       {status === 'error' && <p className="p-6 text-[#EF4444]">{error}</p>}
 
       {status === 'ready' && plugin && state && (
-        <>
-          <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        // Stacked, except on a phone on its side: there the cube takes the full height, with the
+        // turn keys and actions beside it (or, in a lesson, with the lesson on its left).
+        <div
+          className={`flex min-h-0 flex-1 flex-col short:grid short:overflow-y-auto short:bg-panel ${
+            lesson ? 'short:grid-cols-[18rem_minmax(0,1fr)] short:grid-rows-[minmax(0,1fr)_auto]' : 'short:grid-cols-[minmax(0,1fr)_20rem] short:max-[40rem]:grid-cols-[minmax(0,1fr)_17rem] short:grid-rows-[1fr_auto_auto_1fr]'
+          }`}
+        >
+          <div className="flex min-h-0 flex-1 flex-col md:flex-row short:contents">
           {lesson && (
             <LessonPanel
               lesson={lesson}
@@ -638,11 +646,11 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
           {/* Above the cube on a narrow screen the lesson scrolls inside its own box: a fade along
               its lower edge says there is more below. */}
           {lesson && (
-            <div aria-hidden className="pointer-events-none relative h-0 shrink-0 md:hidden">
+            <div aria-hidden className="pointer-events-none relative h-0 shrink-0 md:hidden short:hidden">
               <div className="absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-panel to-transparent" />
             </div>
           )}
-          <div className="@container relative min-h-0 w-full flex-1 overflow-hidden">
+          <div className={`@container relative min-h-0 w-full flex-1 overflow-hidden short:bg-ink ${lesson ? 'short:col-start-2 short:row-start-1' : 'short:col-start-1 short:row-span-full'}`}>
             {/* The stage: a glow behind the cube and its shadow on the floor. */}
             <div
               aria-hidden
@@ -653,7 +661,8 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               plugin={plugin}
               state={state}
               onMove={handleMove}
-              className="h-full w-full"
+              // The guide and the player lie along the bottom of a narrow stage: the cube moves up out of their way.
+              className={`w-full h-full ${panelOpen ? '@max-[40rem]:h-[calc(100%-7.5rem)] max-[22rem]:@max-[40rem]:h-[calc(100%-6.5rem)]' : ''} ${guideStatus !== 'off' ? 'short:@max-[40rem]:h-[calc(100%-6rem)]' : ''} ${inputMode === 'hands' ? 'short:@max-[40rem]:-translate-x-12' : ''}`}
               gestureFeed={inputMode === 'hands' ? cameraFeed : null}
               colorblindPalette={colorblindPalette}
               colorRemap={lesson ? FLIP_COLORS : undefined}
@@ -684,11 +693,11 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               <SolvedBurst key={timer.end ?? 'lesson'} colour={face.colour} label={lessonDone ? 'Lesson complete' : 'Solved'} />
             )}
 
-            {showMouseTips && <MouseTips onClose={tips.dismiss} mirror={plugin.id === 'mirror'} />}
+            {showMouseTips && <MouseTips onClose={tips.dismiss} mirror={plugin.id === 'mirror'} touch={touchScreen} />}
             {!lesson && inputMode === 'mouse' && !tips.open && !panelOpen && <TipsButton onClick={tips.show} />}
 
             {inputMode === 'hands' && (
-              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} error={gestures.error} onRetry={gestures.retry} signs={heldSigns.map((h) => h.notation)} />
+              <CameraPanel videoRef={gestures.videoRef} feed={gestures.feed} tracker={gestures.tracker} ready={gestures.ready} progress={gestures.progress} error={gestures.error} onRetry={gestures.retry} signs={heldSigns.map((h) => h.notation)} />
             )}
 
             {/* In Hands mode the top-left corner holds the instructions: the sign key, or the guide when it is up. */}
@@ -697,9 +706,12 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               <button
                 type="button"
                 onClick={() => setShowHandsHelp(true)}
+                aria-label="Show hand signs"
+                data-testid="show-signs"
                 className={`absolute left-3 top-3 inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-medium transition duration-200 ease-click pointer-coarse:min-h-11 sm:left-4 sm:top-4 ${KEY_SURFACE}`}
               >
-                Show hand signs
+                <span className="@max-[19rem]:hidden">Show hand&nbsp;</span>
+                <span className="@max-[19rem]:capitalize">signs</span>
               </button>
             )}
 
@@ -745,12 +757,12 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
           </div>
 
           {touchScreen && inputMode === 'mouse' && (
-            <MovePad disabled={busy} colours={centreColours} hint={guideStatus === 'following' && guide ? guide.steps[guide.index] : null} onTurn={(notation) => userMove({ alg: new Alg(notation), snapAngleDeg: plugin.snapAngleDeg }, 'buttons')} />
+            <MovePad className={lesson ? 'short:col-start-2' : 'short:col-start-2 short:row-start-2'} block={!lesson} disabled={busy} colours={centreColours} hint={guideStatus === 'following' && guide ? guide.steps[guide.index] : null} onTurn={(notation) => userMove({ alg: new Alg(notation), snapAngleDeg: plugin.snapAngleDeg }, 'buttons')} />
           )}
 
           {lesson ? (
-            <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-panel px-3 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:px-6 sm:py-3">
-              <div className="grid flex-1 grid-cols-[1fr_1.4fr_1.4fr] gap-1.5 sm:contents">
+            <footer className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 bg-panel px-3 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] sm:px-6 sm:py-3 short:col-start-1 short:row-start-2 short:px-3 short:py-2">
+              <div className="grid flex-1 grid-cols-[1fr_1.4fr_1.4fr] gap-1.5 sm:contents short:grid short:*:px-2">
                 <button type="button" className={BUTTON} onClick={handleUndo} disabled={busy || moveHistory.length <= startLength}>
                   Undo
                 </button>
@@ -762,7 +774,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
                 </Link>
               </div>
               {/* How this attempt at the lesson stands: above the keys on a phone, between them on a wider screen. */}
-              <div className="order-first flex w-full justify-center sm:order-none sm:mx-auto sm:w-auto">
+              <div className="order-first flex w-full justify-center sm:order-none sm:mx-auto sm:w-auto short:hidden">
                 <div className={`flex min-h-10 items-center gap-3 rounded-lg px-3 py-1 text-xs sm:text-sm ${WELL}`}>
                   <span data-testid="lesson-status" className={`flex items-center gap-2 font-semibold ${lessonDone ? 'text-fg' : 'text-fg-muted'}`}>
                     <FaceGlyph mode={lessonDone ? 'solved' : 'scrambled'} colour={face.colour} />
@@ -830,7 +842,7 @@ export function FreePlay({ lessonId }: { lessonId?: string } = {}) {
               </button>
             </p>
           )}
-        </>
+        </div>
       )}
     </main>
   )

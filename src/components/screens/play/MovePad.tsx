@@ -16,6 +16,8 @@ export function MovePad({
   disabled,
   hint = null,
   colours = null,
+  block = false,
+  className = '',
 }: {
   onTurn: (notation: string) => void
   disabled: boolean
@@ -23,6 +25,9 @@ export function MovePad({
   hint?: string | null
   /** Each face's centre colour as the cube shows it now; none for a puzzle whose faces have no colour. */
   colours?: Record<string, string> | null
+  /** Two rows instead of one on a phone on its side, where the pad sits beside the cube. */
+  block?: boolean
+  className?: string
 }) {
   const [reverse, setReverse] = useState(false)
   // A new hint sets the direction switch to match (the player can still flip it).
@@ -33,8 +38,8 @@ export function MovePad({
   }
   const wanted = hint && hint.endsWith("'") === reverse ? hint[0] : null
   return (
-    <div data-testid="move-pad" className="flex shrink-0 justify-center bg-panel px-3 py-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]">
-      <div className="flex w-full max-w-lg items-center gap-1.5">
+    <div data-testid="move-pad" className={`flex shrink-0 justify-center bg-panel px-3 py-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] max-[22rem]:px-2 ${block ? 'short:pb-0 short:shadow-none' : ''} ${className}`}>
+      <div className={`flex w-full max-w-lg items-center gap-1.5 max-[22rem]:gap-1 ${block ? 'short:grid short:grid-cols-4' : ''}`}>
         {FACES.map((face) => (
           <button
             key={face}
@@ -66,7 +71,7 @@ export function MovePad({
           aria-label="Turn the other way"
           title="Turn the other way"
           onClick={() => setReverse((v) => !v)}
-          className={`grid h-11 w-12 shrink-0 place-items-center rounded-lg transition duration-200 ease-click select-none ${
+          className={`grid h-11 w-12 shrink-0 place-items-center rounded-lg transition duration-200 ease-click select-none max-[22rem]:w-11 ${block ? 'short:col-span-2 short:w-auto' : ''} ${
             reverse
               ? 'sticker translate-y-px bg-hand-left text-plastic'
               : `${KEY_SURFACE} text-fg-muted`

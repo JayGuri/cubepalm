@@ -173,8 +173,8 @@ export function SignPlayground() {
             <CssCube ref={cube} cubie={58} />
           </div>
         </div>
-        {/* Three to a row on a phone (R U F / L D B / M E S), one row from 640 px. */}
-        <ul aria-label="All signs" className="grid w-full grid-cols-3 gap-1.5 sm:grid-cols-9">
+        {/* Three to a row (R U F / L D B / M E S) wherever nine would be too narrow to tap. */}
+        <ul aria-label="All signs" className="grid w-full grid-cols-3 gap-1.5 sm:grid-cols-9 md:grid-cols-3 lg:grid-cols-9">
           {LAYERS.map((l) => (
             <li key={l}>
               <button

@@ -104,19 +104,19 @@ export function LessonPanel({ lesson, index, caseNumber, done, note, guiding, wa
   return (
     <aside
       data-testid="lesson-panel"
-      className="flex max-h-[46%] shrink-0 flex-col overflow-y-auto overscroll-contain border-b border-white/[0.07] bg-panel px-4 pb-4 pt-2 sm:px-5 md:max-h-none md:w-96 md:border-b-0 md:border-r md:pb-5 md:pt-4"
+      className="flex max-h-[46%] shrink-0 flex-col overflow-y-auto overscroll-contain border-b border-white/[0.07] bg-panel px-4 pb-4 pt-2 sm:px-5 md:max-h-none md:w-96 md:border-b-0 md:border-r md:pb-5 md:pt-4 short:col-start-1 short:row-start-1 short:max-h-none short:w-auto short:border-b-0 short:border-r short:px-4 short:pt-2"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-x-3 pointer-coarse:sm:flex-wrap short:flex-nowrap">
         <p className="shrink-0 text-sm font-semibold text-sticker-orange">
           Lesson {index + 1} of {LESSONS.length}
         </p>
         {/* On a phone eight stickers are too narrow to tap; they only show where you are, and Back / Skip move between lessons. */}
-        <div aria-hidden className="flex flex-1 items-center gap-1 sm:hidden">
+        <div aria-hidden className="flex flex-1 items-center gap-1 sm:hidden short:flex">
           {LESSONS.map((l, i) => (
             <span key={l.id} className={`h-2 flex-1 rounded-[3px] ${i === index ? 'bg-fg' : completed.includes(l.id) ? 'bg-sticker-orange' : 'bg-white/15'}`} />
           ))}
         </div>
-        <nav aria-label="Lessons" className="flex flex-1 items-center gap-1 max-sm:hidden">
+        <nav aria-label="Lessons" className="flex flex-1 items-center gap-1 max-sm:hidden pointer-coarse:basis-full short:hidden">
           {LESSONS.map((l, i) => (
             <Link
               key={l.id}

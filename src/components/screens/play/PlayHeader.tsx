@@ -48,11 +48,11 @@ export function PlayHeader({
   return (
     <header className="relative z-10 flex shrink-0 items-center gap-3 bg-panel px-3 py-2.5 shadow-[0_1px_0_rgb(0_0_0/0.45)] pointer-coarse:py-2 sm:px-6 [@media(max-height:30rem)]:py-1.5">
       <Logo size={34} iconOnlyOnPhone />
-      <div className="flex min-w-0 items-center gap-2.5 text-sm text-fg-faint max-sm:hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 text-sm text-fg-faint max-sm:hidden">
         <span aria-hidden className={`sticker size-2.5 shrink-0 rounded-[3px] ${place}`} />
         {lesson ? (
           <>
-            <Link to="/learn" className="hover:text-fg">
+            <Link to="/learn" className="inline-flex items-center hover:text-fg pointer-coarse:min-h-11 pointer-coarse:min-w-11">
               Learn
             </Link>
             <span className="text-white/20" aria-hidden>
@@ -65,7 +65,7 @@ export function PlayHeader({
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         {/* Two halves on a strip of plastic; the yellow sticker slides under the one in use. */}
         <div role="group" aria-label="Control with" className="relative grid grid-cols-2 rounded-lg bg-plastic p-0.5 shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]">
           <span
