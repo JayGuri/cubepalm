@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Move, PuzzleId } from '../../../core/puzzles/PuzzlePlugin'
 import { expandSteps } from '../../../core/solvers/solveGuide'
 import { dominantMethod, flushUsage, recordUsage, type InputMethod } from '../../../state/usageLog'
@@ -25,9 +25,10 @@ export function useUsageLogging({ puzzleId, timer, moveCount, assisted, ranked, 
     methodsRef.current = []
   }, [timer.start])
 
-  // A scrambled cube solved: one line in the log.
+  // A scrambled cube solved: one line in the log. A layout effect, so it is noted before the result is
+  // on screen: an ordinary one runs a moment later, and leaving in that moment lost the solve.
   const loggedSolveRef = useRef<number | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (timer.end === null || timer.start === null || loggedSolveRef.current === timer.end) return
     loggedSolveRef.current = timer.end
     recordUsage({ k: 'solve', at: timer.end, ms: timer.end - timer.start, moves: moveCount, m: dominantMethod(methodsRef.current), help: assisted, ranked, p: puzzleId as PuzzleId })

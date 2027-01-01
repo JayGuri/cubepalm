@@ -35,7 +35,7 @@ export function PageTurns({ preload }: { preload: Preload }) {
   // says where you are. (Back and forward keep what the browser restores.)
   useLayoutEffect(() => {
     if (type !== 'POP') {
-      const target = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null
+      const target = location.hash ? document.getElementById(location.hash.slice(1)) : null
       if (target) target.scrollIntoView()
       else window.scrollTo(0, 0)
       const heading = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.getClientRects().length > 0) ?? document.querySelector<HTMLElement>('main')

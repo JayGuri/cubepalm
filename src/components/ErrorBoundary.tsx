@@ -22,8 +22,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render(): ReactNode {
     const { error } = this.state
     if (!error) return this.props.children
-    // A chunk that failed to download is fixed by loading the page again.
-    const offline = /dynamically imported module|Loading chunk|Failed to fetch/i.test(error.message)
+    // A chunk that failed to download is fixed by loading the page again. Each browser words it its own way.
+    const offline = /dynamically imported module|Importing a module script|Loading chunk|Failed to fetch/i.test(error.message)
     return (
       <main className="grid min-h-dvh place-items-center bg-ink px-4 py-10 text-center text-fg sm:px-8" data-testid="screen-error">
         <div className="flex w-full max-w-md flex-col items-center">
