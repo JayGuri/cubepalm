@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import sitemap from '../public/sitemap.xml?raw'
 import { LESSONS } from './core/academy/lessons'
-import { pageMeta, SITE } from './pageMeta'
+import { pageMeta, PAGES, SITE } from './pageMeta'
 
 describe('page meta', () => {
   it('gives every page its own title, description and address', () => {
@@ -15,6 +15,11 @@ describe('page meta', () => {
       expect(m.description.length).toBeLessThanOrEqual(300)
       expect(m.canonical.startsWith(SITE)).toBe(true)
     }
+  })
+
+  it('every page the build writes a file for has meta of its own', () => {
+    for (const path of PAGES) expect(pageMeta(path), path).toMatchObject({ canonical: `${SITE}${path}` })
+    for (const path of PAGES) expect(pageMeta(path).noindex, path).toBeUndefined()
   })
 
   it('a lesson page names the lesson and its place in the course', () => {
@@ -33,7 +38,7 @@ describe('page meta', () => {
   it('the sitemap lists exactly the pages that have meta', () => {
     const listed = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1])
     for (const url of listed) expect(pageMeta(url.slice(SITE.length)).canonical).toBe(url)
-    // Home and /learn, the lessons, the two puzzles, and How it works.
-    expect(listed).toHaveLength(2 + LESSONS.length + 2 + 1)
+    // Home and /learn, the lessons, the two puzzles, How it works, and Privacy.
+    expect(listed).toHaveLength(2 + LESSONS.length + 2 + 2)
   })
 })

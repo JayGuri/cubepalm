@@ -1,4 +1,4 @@
-import { lessonById, LESSONS } from './core/academy/lessons'
+import { lessonById, LESSONS } from './core/academy/lessons.ts'
 
 // Every page says what it is. The cube screens are drawn on a canvas, which a
 // search engine cannot read, so the title and description are what it has to go
@@ -14,7 +14,12 @@ export interface PageMeta {
   canonical: string
   /** True for an address with no page: search engines are asked to leave it out. */
   noindex?: boolean
+  /** The picture a shared link shows; the home page's when there is none of its own. */
+  image?: string
 }
+
+/** Every address with a page. The build writes an HTML file for each, so a shared link has its own preview. */
+export const PAGES = ['/', '/learn', ...LESSONS.map((l) => `/learn/${l.id}`), '/play/cube3', '/play/mirror', '/how', '/settings', '/stats', '/record', '/privacy']
 
 const HOME: PageMeta = {
   title: "CubePalm: online Rubik's Cube you solve with hand gestures",
@@ -33,6 +38,7 @@ export function pageMeta(pathname: string): PageMeta {
       description:
         "Learn to solve a 3x3 Rubik's Cube one layer at a time. Eight short lessons with practice positions and a button that shows each move on the cube.",
       canonical: at('/learn'),
+      image: '/og/learn.png',
     }
   }
   if (path.startsWith('/learn/')) {
@@ -43,6 +49,7 @@ export function pageMeta(pathname: string): PageMeta {
         title: `${lesson.title}: Rubik's Cube lesson ${number} of ${LESSONS.length} | CubePalm`,
         description: `${lesson.blurb} ${lesson.goalText}`.slice(0, 300),
         canonical: at(path),
+        image: '/og/learn.png',
       }
     }
   }
@@ -52,6 +59,7 @@ export function pageMeta(pathname: string): PageMeta {
       description:
         "Play a 3x3 Rubik's Cube in your browser. Drag it, use the keyboard, or turn layers with finger signs at your webcam. Scramble it, then solve it yourself or ask for the next move.",
       canonical: at(path),
+      image: '/og/cube3.png',
     }
   }
   if (path === '/play/mirror') {
@@ -60,6 +68,7 @@ export function pageMeta(pathname: string): PageMeta {
       description:
         'A Mirror Cube in your browser: one colour, blocks of uneven sizes, solved when the shape is a clean cube again. Turn it with the mouse, keyboard or hand gestures.',
       canonical: at(path),
+      image: '/og/mirror.png',
     }
   }
   if (path === '/stats') {
@@ -74,6 +83,15 @@ export function pageMeta(pathname: string): PageMeta {
       description:
         "How a webcam reads a finger sign, why a Rubik's Cube has 43 quintillion positions, and how a two-phase search finds a short solution and proves when it is the shortest. Interactive, with measured results.",
       canonical: at('/how'),
+      image: '/og/how.png',
+    }
+  }
+  if (path === '/privacy') {
+    return {
+      title: 'Privacy: your camera and your data stay with you | CubePalm',
+      description:
+        'What CubePalm does with your camera and your data: the picture is read on your own device and never recorded or sent, there are no accounts or trackers, and how to check that for yourself.',
+      canonical: at('/privacy'),
     }
   }
   if (path === '/settings') {

@@ -8,6 +8,8 @@
 - [3x3 Cube](https://cubepalm.vercel.app/play/cube3): scramble, solve by mouse, keyboard, touch or hand signs, with a step-by-step guide
 - [Mirror Cube](https://cubepalm.vercel.app/play/mirror): a one-colour cube solved by shape
 - [Learn](https://cubepalm.vercel.app/learn): eight lessons on the layer-by-layer method
+- [How it works](https://cubepalm.vercel.app/how): the maths, the hand reading and the solver, explained
+- [Privacy](https://cubepalm.vercel.app/privacy): what stays on the device, which is everything
 
 ## How it works
 

@@ -34,11 +34,12 @@ const Stats = lazyScreen(() => import('./components/screens/Stats').then((m) => 
 const Recorder = lazyScreen(() => import('./components/screens/Recorder').then((m) => m.Recorder))
 const Settings = lazyScreen(() => import('./components/screens/Settings').then((m) => m.Settings))
 const How = lazyScreen(() => import('./components/screens/How').then((m) => m.How))
+const Privacy = lazyScreen(() => import('./components/screens/Privacy').then((m) => m.Privacy))
 
 /** The code a path's page needs, fetched now. */
 function preloadPage(path: string) {
   if (/^\/(play|learn)\/./.test(path)) return FreePlay.preload()
-  const screen = { '/learn': Academy, '/stats': Stats, '/record': Recorder, '/settings': Settings, '/how': How }[path.replace(/\/+$/, '')]
+  const screen = { '/learn': Academy, '/stats': Stats, '/record': Recorder, '/settings': Settings, '/how': How, '/privacy': Privacy }[path.replace(/\/+$/, '')]
   return screen?.preload()
 }
 
@@ -57,8 +58,8 @@ const BUTTON = 'inline-flex min-h-11 items-center justify-center rounded-xl px-6
 
 // An address that leads nowhere: a face that came apart, what happened in plain
 // words, and the ways back in, rather than silently landing on the home page.
+// The address itself is not repeated: a link could be written to say anything.
 function NotFound() {
-  const { pathname } = useLocation()
   return (
     <main className="min-h-dvh bg-ink px-4 pb-10 pt-6 text-fg sm:px-6 sm:pt-7" data-testid="not-found">
       <div className="mx-auto max-w-3xl">
@@ -68,8 +69,7 @@ function NotFound() {
           <div>
             <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">There is no page here</h1>
             <p className="mt-3 max-w-md text-fg-muted">
-              Nothing on CubePalm lives at <code className="rounded bg-raised px-1.5 py-0.5 text-sm wrap-anywhere text-fg">{pathname}</code>. The link may be old or
-              mistyped.
+              Nothing on CubePalm lives at this address. The link may be old or mistyped.
             </p>
           </div>
         </div>
@@ -112,7 +112,8 @@ function App() {
         if (cancelled) return
         unsubscribe = m.subscribeSolverStatus(() => setSolver(m.getSolverStatus()))
         m.initSolver().catch(() => undefined)
-      })
+        // Not downloaded (offline, or the page was left first): a cube screen asks for it again.
+      }, () => undefined)
     }
     // Neither the warm-up nor the play screen's code is wanted by the page being
     // opened, unless that page is a cube: on any other page they would only compete
@@ -150,6 +151,7 @@ function App() {
               <Route path="/stats" element={<Stats />} />
               <Route path="/record" element={<Recorder />} />
               <Route path="/how" element={<How />} />
+              <Route path="/privacy" element={<Privacy />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
