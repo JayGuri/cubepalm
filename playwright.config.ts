@@ -30,6 +30,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', testMatch: PLAYING, use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
-    { name: 'firefox', testMatch: PLAYING, use: { ...devices['Desktop Firefox'] } },
+    // Headless Firefox on a Linux machine with no graphics card has no WebGL, so no cube. With a window
+    // (on a virtual screen, in CI) it draws one in software.
+    { name: 'firefox', testMatch: PLAYING, use: { ...devices['Desktop Firefox'], headless: !process.env.CI, launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } } },
   ],
 })

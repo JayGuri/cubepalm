@@ -56,7 +56,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --reporter=dot,github --global-timeout=1500000
+      # Firefox runs in a window, on a virtual screen: see playwright.config.ts.
+      - run: ${{ matrix.browser == 'firefox' && 'xvfb-run -a' || '' }} npx playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }} --reporter=dot,github --global-timeout=1500000
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
